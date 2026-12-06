@@ -57,3 +57,8 @@ def test_limite_de_cobros(plantilla):
 def test_sin_titular_no_se_despliega():
     with pytest.raises(TitularFaltante):
         titular_obligatorio(cdk.App())
+
+
+def test_ruta_para_deshacer_efectivo(plantilla):
+    partes = {r["Properties"]["PathPart"] for r in plantilla.find_resources("AWS::ApiGateway::Resource").values()}
+    assert {"ventas", "{id}", "cancelar", "anular"} <= partes

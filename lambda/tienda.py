@@ -5,7 +5,7 @@ Modelo de datos (pk / sk):
                                         proveedor, dias_entre_visitas, ultima_visita,
                                         unidades_por_caja, orden, prueba
 - "VENTA#<id>"      / "V"            -> venta: numero, items, total, costo_total, metodo,
-                                        estado, creada, vence, fecha, qr_id, ...
+                                        estado, creada, vence, fecha, qr_id, recibido, cambio...
 - "SEQ"             / "VENTA"        -> contador atómico del número de venta
 - "REF#<qr_id>"     / "R"            -> de qué venta es un QR de pey (para el webhook)
 - "PAGO#<tx_id>"    / "P"            -> idempotencia: un aviso de pago se aplica UNA vez
@@ -20,6 +20,8 @@ Reglas que no se rompen (poka-yoke):
   junto con el registro del pago: o pasa todo o no pasa nada.
 - El mismo aviso de pago nunca se aplica dos veces (PAGO#<transactionId> condicional).
 - Un pago con monto distinto al total NO se aplica: queda "revisar_monto".
+- Deshacer (anular) solo existe para efectivo y en los primeros minutos; revierte existencias
+  y totales del día en UNA transacción.
 """
 import math
 import os
@@ -35,6 +37,9 @@ ZONA = timezone(timedelta(hours=-6))
 ESTADOS_COBRABLES = ("pendiente", "vencida")
 MAX_LINEAS = 20
 MAX_CANTIDAD = 999
+MAX_RECIBIDO = Decimal("100000")
+MINUTOS_ANULAR = 5
+CATEGORIAS = ("Bebidas", "Botanas", "Pan", "Lácteos", "Abarrotes", "Hielo")
 
 _tabla = None
 _reloj = time.time  # reemplazable en pruebas
@@ -146,13 +151,62 @@ def productos(t=None) -> list[dict]:
     return sorted(items, key=lambda p: (int(p.get("orden", 999)), p["nombre"]))
 
 
-def vista_producto(p: dict) -> dict:
-    return _a_json({
+_PALABRAS_CATEGORIA = (
+    ("Hielo", ("hielo",)),
+    ("Bebidas", ("coca", "refresco", "agua", "jugo", "pepsi", "sprite", "fanta", "cerveza", "bebida")),
+    ("Lácteos", ("leche", "yogur", "queso", "crema", "mantequilla")),
+    ("Pan", ("pan ", "pan,", "bimbo", "gansito", "mantecada", "dona", "bolillo")),
+    ("Botanas", ("papas", "fritura", "galleta", "dulce", "chocolate", "cacahuate", "botana")),
+)
+
+
+def categoria_de(p: dict) -> str:
+    """Categoría guardada o, para productos dados de alta antes de existir el campo, una
+    deducida del nombre. Si no se reconoce: "Abarrotes"."""
+    guardada = p.get("categoria")
+    if guardada in CATEGORIAS:
+        return guardada
+    nombre = f" {str(p.get('nombre', '')).lower()} "
+    for cat, palabras in _PALABRAS_CATEGORIA:
+        if any(w in nombre for w in palabras):
+            return cat
+    return "Abarrotes"
+
+
+def vista_producto(p: dict, estado: dict | None = None) -> dict:
+    vista = {
         "id": p["sk"], "nombre": p["nombre"], "precio": p["precio"], "costo": p["costo"],
         "existencia": p.get("existencia", 0), "codigo": p.get("codigo"),
         "proveedor": p.get("proveedor"), "unidades_por_caja": p.get("unidades_por_caja", 1),
-        "prueba": bool(p.get("prueba", False)),
-    })
+        "prueba": bool(p.get("prueba", False)), "categoria": categoria_de(p),
+    }
+    if estado is not None:
+        vista.update(estado)
+    return _a_json(vista)
+
+
+def estado_existencias(t, prods: list[dict], hoy: str | None = None) -> dict[str, dict]:
+    """Para la rejilla de Vender: cuántos días alcanza lo que hay y cuántas piezas van hoy.
+
+    Una consulta por producto (UD#<id> de la ventana + hoy). La demanda usa la misma regla
+    que el resurtido (días completos, sin contar hoy).
+    """
+    hoy = hoy or fecha_local()
+    h = date.fromisoformat(hoy)
+    inicio = (h - timedelta(days=ventana_dias())).isoformat()
+    ayer = (h - timedelta(days=1)).isoformat()
+    estados = {}
+    for p in prods:
+        datos = _unidades_por_dia(t, p["sk"], inicio, hoy)
+        vendidos_hoy = datos.pop(hoy, 0)
+        alcanza = None
+        if datos:
+            dias = (date.fromisoformat(ayer) - date.fromisoformat(min(datos))).days + 1
+            d = Decimal(sum(datos.values())) / dias
+            if d > 0:
+                alcanza = (Decimal(int(p.get("existencia", 0))) / d).quantize(Decimal("0.1"))
+        estados[p["sk"]] = {"vendidos_hoy": vendidos_hoy, "alcanza_dias": alcanza}
+    return estados
 
 
 def guardar_producto(t, datos: dict) -> None:
@@ -167,6 +221,8 @@ def guardar_producto(t, datos: dict) -> None:
         "orden": int(datos.get("orden", 999)),
         "prueba": bool(datos.get("prueba", False)),
     }
+    if datos.get("categoria") in CATEGORIAS:
+        item["categoria"] = datos["categoria"]
     if datos.get("codigo"):
         item["codigo"] = str(datos["codigo"])
     if datos.get("ultima_visita"):
@@ -225,8 +281,11 @@ def _siguiente_numero(t) -> int:
     return int(r["Attributes"]["n"])
 
 
-def _acciones_aplicar(t, venta: dict, metodo: str, ts: int) -> list[dict]:
-    """Acciones de transacción que bajan existencias y suman al día de la venta."""
+def _acciones_aplicar(t, venta: dict, metodo: str, ts: int, signo: int = 1) -> list[dict]:
+    """Acciones de transacción que bajan existencias y suman al día de la venta.
+
+    Con signo = -1 hacen exactamente lo contrario (deshacer una venta en efectivo).
+    """
     nombre = t.name
     fecha = venta["fecha"]
     acciones = []
@@ -235,14 +294,14 @@ def _acciones_aplicar(t, venta: dict, metodo: str, ts: int) -> list[dict]:
             "TableName": nombre, "Key": {"pk": "PROD", "sk": it["id"]},
             "UpdateExpression": "ADD existencia :menos",
             "ConditionExpression": "attribute_exists(pk)",
-            "ExpressionAttributeValues": {":menos": -int(it["cantidad"])},
+            "ExpressionAttributeValues": {":menos": -int(it["cantidad"]) * signo},
         }})
         acciones.append({"Update": {
             "TableName": nombre, "Key": {"pk": f"UD#{it['id']}", "sk": fecha},
             "UpdateExpression": "ADD unidades :c, ganancia :g",
             "ExpressionAttributeValues": {
-                ":c": int(it["cantidad"]),
-                ":g": dinero((Decimal(it["precio"]) - Decimal(it["costo"])) * int(it["cantidad"]))},
+                ":c": int(it["cantidad"]) * signo,
+                ":g": dinero((Decimal(it["precio"]) - Decimal(it["costo"])) * int(it["cantidad"]) * signo)},
         }})
     ahorro = costo_tarjeta(venta["total"]) if metodo == "codi" else Decimal("0.00")
     campo = "ventas_codi" if metodo == "codi" else "ventas_efectivo"
@@ -250,8 +309,9 @@ def _acciones_aplicar(t, venta: dict, metodo: str, ts: int) -> list[dict]:
         "TableName": nombre, "Key": {"pk": "DIA", "sk": fecha},
         "UpdateExpression": (f"ADD ingresos :tot, costo_vendido :cos, num_ventas :uno, "
                              f"{campo} :tot, ahorro_comisiones :aho"),
-        "ExpressionAttributeValues": {":tot": venta["total"], ":cos": venta["costo_total"],
-                                      ":uno": 1, ":aho": ahorro},
+        "ExpressionAttributeValues": {":tot": Decimal(venta["total"]) * signo,
+                                      ":cos": Decimal(venta["costo_total"]) * signo,
+                                      ":uno": signo, ":aho": ahorro * signo},
     }})
     return acciones
 
@@ -283,11 +343,46 @@ def _motivos_cancelacion(error) -> list[str]:
     return [r.get("Code", "None") for r in error.response.get("CancellationReasons", [])]
 
 
-def crear_venta(t, lineas, metodo: str) -> dict:
+def _efectivo_recibido(total: Decimal, recibido, cambio) -> dict:
+    """Valida con cuánto pagó el cliente y calcula el cambio aquí (nunca se confía en el navegador).
+
+    `cambio` es opcional: si llega, debe coincidir con recibido − total (detecta un error de
+    captura en la pantalla antes de guardar)."""
+    if recibido is None:
+        if cambio is not None:
+            raise ErrorVenta("Falta con cuánto pagó el cliente.")
+        return {}
+    if isinstance(recibido, bool) or not isinstance(recibido, (int, float, str)):
+        raise ErrorVenta("Monto recibido inválido.")
+    try:
+        rec = dinero(recibido)
+    except Exception:
+        raise ErrorVenta("Monto recibido inválido.") from None
+    if not rec.is_finite():
+        raise ErrorVenta("Monto recibido inválido.")
+    if rec > MAX_RECIBIDO:
+        raise ErrorVenta("El monto recibido no puede pasar de $100,000.")
+    if rec < total:
+        raise ErrorVenta("Lo que te dieron es menos que el total de la venta.")
+    cam = dinero(rec - total)
+    if cambio is not None:
+        try:
+            enviado = dinero(cambio) if not isinstance(cambio, bool) else None
+        except Exception:
+            enviado = None
+        if enviado != cam:
+            raise ErrorVenta("El cambio no cuadra con lo recibido. Revisa el monto.")
+    return {"recibido": rec, "cambio": cam}
+
+
+def crear_venta(t, lineas, metodo: str, recibido=None, cambio=None) -> dict:
     """Crea una venta. Efectivo: se aplica de inmediato. CoDi: queda pendiente (sin QR aún)."""
     if metodo not in ("codi", "efectivo"):
         raise ErrorVenta("Método de pago inválido.")
+    if metodo != "efectivo" and (recibido is not None or cambio is not None):
+        raise ErrorVenta("El monto recibido solo aplica a ventas en efectivo.")
     v = armar_venta(t, lineas)
+    efectivo = _efectivo_recibido(v["total"], recibido, cambio) if metodo == "efectivo" else {}
     ts = ahora()
     venta = {
         "pk": f"VENTA#{uuid.uuid4().hex}", "sk": "V",
@@ -296,7 +391,7 @@ def crear_venta(t, lineas, metodo: str) -> dict:
         "fecha": fecha_local(ts),
     }
     if metodo == "efectivo":
-        venta.update(estado="pagada", pagada_en=ts, ahorro=Decimal("0.00"))
+        venta.update(estado="pagada", pagada_en=ts, ahorro=Decimal("0.00"), **efectivo)
         acciones = [{"Put": {"TableName": t.name, "Item": venta,
                              "ConditionExpression": "attribute_not_exists(pk)"}}]
         acciones += _acciones_aplicar(t, venta, "efectivo", ts)
@@ -375,6 +470,42 @@ def cancelar_venta(t, venta_id: str) -> dict:
         raise ErrorVenta("Esa venta ya no se puede cancelar.") from None
 
 
+def anular_venta(t, venta_id: str) -> dict:
+    """Deshace una venta en efectivo recién hecha (botón "Deshacer").
+
+    Solo efectivo y dentro de MINUTOS_ANULAR desde que se cobró. En UNA transacción: la venta
+    pasa a "anulada", regresan las existencias y se restan los totales del día.
+    """
+    from botocore.exceptions import ClientError
+    venta = obtener_venta(t, venta_id)
+    if venta is None:
+        raise ErrorVenta("Venta no encontrada.")
+    if venta.get("metodo") != "efectivo":
+        raise ErrorVenta("Solo se pueden deshacer ventas en efectivo.")
+    if venta.get("estado") == "anulada":
+        raise ErrorVenta("Esa venta ya se deshizo.")
+    if venta.get("estado") != "pagada":
+        raise ErrorVenta("Esa venta ya no se puede deshacer.")
+    ts = ahora()
+    limite = int(venta.get("pagada_en", venta["creada"])) + MINUTOS_ANULAR * 60
+    if ts > limite:
+        raise ErrorVenta(f"Ya pasaron más de {MINUTOS_ANULAR} minutos: esa venta ya no se puede deshacer.")
+    acciones = [{"Update": {
+        "TableName": t.name, "Key": {"pk": venta["pk"], "sk": "V"},
+        "UpdateExpression": "SET estado = :a, anulada_en = :ts",
+        "ConditionExpression": "estado = :p AND metodo = :e AND :ts <= :lim",
+        "ExpressionAttributeValues": {":a": "anulada", ":ts": ts, ":p": "pagada",
+                                      ":e": "efectivo", ":lim": limite},
+    }}] + _acciones_aplicar(t, venta, "efectivo", ts, signo=-1)
+    try:
+        _transaccion(t, acciones)
+    except ClientError as e:
+        if e.response["Error"]["Code"] != "TransactionCanceledException":
+            raise
+        raise ErrorVenta("Esa venta ya no se puede deshacer.") from None
+    return obtener_venta(t, venta_id)
+
+
 def margen(venta: dict) -> dict:
     """Ganancia de la venta y cuánto quedaría si se hubiera cobrado con tarjeta."""
     ganancia = dinero(Decimal(venta["total"]) - Decimal(venta["costo_total"]))
@@ -391,6 +522,9 @@ def vista_venta(venta: dict) -> dict:
         "qr_imagen": venta.get("qr_imagen") if venta["estado"] == "pendiente" else None,
         "qr_texto": venta.get("qr_texto") if venta["estado"] == "pendiente" else None,
     }
+    if "recibido" in venta:
+        base["recibido"] = venta["recibido"]
+        base["cambio"] = venta.get("cambio", Decimal("0"))
     if venta["estado"] in ("pagada", "revisar_monto") or venta.get("pagos_extra"):
         base["monto_pagado"] = venta.get("monto_pagado", venta["total"] if venta["estado"] == "pagada" else None)
         base["pagos_extra"] = venta.get("pagos_extra", 0)
@@ -630,13 +764,45 @@ def resumen(t, fecha: str | None = None) -> dict:
     from boto3.dynamodb.conditions import Key
     fecha = fecha or fecha_local()
     f = date.fromisoformat(fecha)
-    desde = (f - timedelta(days=6)).isoformat()
-    r = t.query(KeyConditionExpression=Key("pk").eq("DIA") & Key("sk").between(desde, fecha))
-    dias = {i["sk"]: i for i in r.get("Items", [])}
+    inicio_semana = f - timedelta(days=f.weekday())          # lunes
+    inicio_mes = f.replace(day=1)
+    desde = min(f - timedelta(days=7), inicio_mes).isoformat()
+    dias, inicio = {}, None
+    while True:
+        kw = {"KeyConditionExpression": Key("pk").eq("DIA") & Key("sk").between(desde, fecha)}
+        if inicio:
+            kw["ExclusiveStartKey"] = inicio
+        r = t.query(**kw)
+        dias.update({i["sk"]: i for i in r.get("Items", [])})
+        inicio = r.get("LastEvaluatedKey")
+        if not inicio:
+            break
     dia = dias.get(fecha, {})
 
     def n(item, campo):
         return Decimal(item.get(campo, 0))
+
+    def acumulado(desde_d: date) -> dict:
+        tramo = [it for k, it in dias.items() if desde_d.isoformat() <= k <= fecha]
+        return {
+            "desde": desde_d.isoformat(),
+            "ganancia": dinero(sum((n(it, "ingresos") - n(it, "costo_vendido") for it in tramo), Decimal("0"))),
+            "ahorro_comisiones": dinero(sum((n(it, "ahorro_comisiones") for it in tramo), Decimal("0"))),
+            "ventas_codi": dinero(sum((n(it, "ventas_codi") for it in tramo), Decimal("0"))),
+            "simulado": any(bool(it.get("simulado", False)) for it in tramo),
+        }
+
+    # Promedio de los 7 días anteriores (sin contar el día consultado) que tienen registro.
+    previos = [dias[d] for d in ((f - timedelta(days=k)).isoformat() for k in range(1, 8)) if d in dias]
+    promedio = None
+    if previos:
+        promedio = {
+            "dias": len(previos),
+            "ganancia": dinero(sum((n(it, "ingresos") - n(it, "costo_vendido") for it in previos), Decimal("0"))
+                               / len(previos)),
+            "ingresos": dinero(sum((n(it, "ingresos") for it in previos), Decimal("0")) / len(previos)),
+            "simulado": any(bool(it.get("simulado", False)) for it in previos),
+        }
 
     ingresos, costo = n(dia, "ingresos"), n(dia, "costo_vendido")
     codi = n(dia, "ventas_codi")
@@ -677,6 +843,8 @@ def resumen(t, fecha: str | None = None) -> dict:
         "alertas": int(n(dia, "alertas")),
         "simulado": bool(dia.get("simulado", False)),
         "serie": serie,
+        "acumulado": {"semana": acumulado(inicio_semana), "mes": acumulado(inicio_mes)},
+        "promedio_7d": promedio,
         "top": top[:5],
         "comision_referencia": float(comision_tarjeta() * 100),
         "iva": float(iva() * 100),

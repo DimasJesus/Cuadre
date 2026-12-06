@@ -3,9 +3,11 @@
 Rutas:
   GET  /                         página (pública; la API pide la clave de la tienda)
   GET  /api/productos            catálogo
-  POST /api/ventas               {items:[{id,cantidad}], metodo:"codi"|"efectivo"}
+  POST /api/ventas               {items:[{id,cantidad}], metodo:"codi"|"efectivo",
+                                  recibido?, cambio?}  (recibido/cambio solo efectivo)
   GET  /api/ventas/{id}          estado de la venta (la página consulta cada 2 s)
   POST /api/ventas/{id}/cancelar cancelar una venta CoDi que no se ha pagado
+  POST /api/ventas/{id}/anular   deshacer una venta en efectivo (primeros 5 minutos)
   GET  /api/surtir               pedido sugerido para el repartidor
   POST /api/compras              {proveedor, items:[{id,cantidad,costo_unitario?}]}
   GET  /api/resumen?fecha=AAAA-MM-DD
@@ -64,7 +66,7 @@ def _pagina() -> dict:
             "Referrer-Policy": "no-referrer",
             "X-Frame-Options": "DENY",
             "Content-Security-Policy": ("default-src 'none'; script-src 'unsafe-inline'; "
-                                        "style-src 'unsafe-inline'; img-src data:; "
+                                        "style-src 'unsafe-inline'; img-src data:; font-src data:; "
                                         "connect-src 'self'; base-uri 'none'; form-action 'none'"),
         },
         "body": cuerpo,
@@ -94,7 +96,8 @@ def _json_body(event) -> dict:
 def _crear_venta(event) -> dict:
     datos = _json_body(event)
     t = tienda.tabla()
-    venta = tienda.crear_venta(t, datos.get("items"), datos.get("metodo"))
+    venta = tienda.crear_venta(t, datos.get("items"), datos.get("metodo"),
+                               recibido=datos.get("recibido"), cambio=datos.get("cambio"))
     venta_id = venta["pk"].split("#", 1)[1]
     if venta["metodo"] == "codi":
         try:
@@ -134,8 +137,10 @@ def handler(event, context):
     t = tienda.tabla()
     try:
         if metodo == "GET" and recurso == "/api/productos":
+            prods = tienda.productos(t)
+            estados = tienda.estado_existencias(t, prods)
             return json_resp(200, {"comercio": tienda.comercio(),
-                                   "productos": [tienda.vista_producto(p) for p in tienda.productos(t)]})
+                                   "productos": [tienda.vista_producto(p, estados.get(p["sk"])) for p in prods]})
         if metodo == "POST" and recurso == "/api/ventas":
             return _crear_venta(event)
         if recurso.startswith("/api/ventas/{id}"):
@@ -149,6 +154,10 @@ def handler(event, context):
                 return json_resp(200, _con_alertas(t, tienda.vencer_si_toca(t, venta)))
             if metodo == "POST" and recurso == "/api/ventas/{id}/cancelar":
                 return json_resp(200, tienda.vista_venta(tienda.cancelar_venta(t, venta_id)))
+            if metodo == "POST" and recurso == "/api/ventas/{id}/anular":
+                anulada = tienda.anular_venta(t, venta_id)
+                log(msg="venta anulada", venta=venta_id, numero=anulada["numero"])
+                return json_resp(200, tienda.vista_venta(anulada))
         if metodo == "GET" and recurso == "/api/surtir":
             return json_resp(200, tienda.plan_resurtido(t))
         if metodo == "POST" and recurso == "/api/compras":

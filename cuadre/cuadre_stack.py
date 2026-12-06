@@ -116,6 +116,7 @@ class CuadreStack(Stack):
         venta = ventas.add_resource("{id}")
         venta.add_method("GET", integ)
         venta.add_resource("cancelar").add_method("POST", integ)
+        venta.add_resource("anular").add_method("POST", integ)
         raiz.add_resource("surtir").add_method("GET", integ)
         raiz.add_resource("compras").add_method("POST", integ)
         raiz.add_resource("resumen").add_method("GET", integ)

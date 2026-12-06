@@ -262,9 +262,11 @@ def test_pedido_sugerido_revision_periodica(aws):
     sembrar_historial(t, "coca600", 18, 14)   # 18 al día, 14 días
     plan = tienda.plan_resurtido(t, "2026-12-06")
     coca = next(p for p in plan["productos"] if p["id"] == "coca600")
-    # d = 18, R = 3, colchón = 2 -> objetivo 90; quedan 20 -> faltan 70 -> 3 cajas de 24 = 72
+    # d = 18, R = 3, colchón = 2 -> objetivo 90. Viene en 2 días: de 20 quedarán max(0, 20 − 36) = 0
+    # -> faltan 90 -> 4 cajas de 24 = 96
     assert coca["demanda_diaria"] == 18 and coca["dias_historial"] == 14
-    assert coca["cajas_sugeridas"] == 3 and coca["unidades_sugeridas"] == 72
+    assert coca["quedaran_en_visita"] == 0
+    assert coca["cajas_sugeridas"] == 4 and coca["unidades_sugeridas"] == 96
     # Última visita 5 dic + 3 días = 8 dic -> viene en 2 días; 20 piezas alcanzan 1.1 días -> riesgo
     assert coca["dias_hasta_visita"] == 2 and coca["alcanza_dias"] == 1.1 and coca["riesgo"] is True
     assert plan["productos"][0]["id"] == "coca600"              # los de riesgo primero
@@ -296,7 +298,7 @@ def test_al_cobrar_avisa_si_el_producto_no_alcanza(pey, aws):
     webhook.handler(evento_webhook(aviso_qr("QR0001", 22.0)), None)
     act = cuerpo(api.handler(evento("GET", "/api/ventas/{id}", params={"id": v["id"]}), None))
     assert act["alertas_resurtido"][0]["nombre"] == "Coca-Cola 600 ml"
-    assert act["alertas_resurtido"][0]["cajas_sugeridas"] == 3
+    assert act["alertas_resurtido"][0]["cajas_sugeridas"] == 4
 
 
 # ------------------------------------------------------------ compras
@@ -392,3 +394,84 @@ def test_producto_borrado_no_se_confunde_con_pago_extra(pey, aws):
         webhook.handler(evento_webhook(aviso_qr("QR0001", 22.0)), None)
     # Nada quedó a medias: el pago no se registró y pey puede reintentar.
     assert "Item" not in aws["tabla"].get_item(Key={"pk": "PAGO#TX1", "sk": "P"})
+
+
+def test_pedido_descuenta_lo_que_se_vendera_antes_de_la_visita(aws):
+    t = aws["tabla"]
+    sembrar_historial(t, "papas45", 5, 14)       # 5 al día; viene el 9 dic (en 3 días); hay 50
+    p = next(x for x in tienda.plan_resurtido(t, "2026-12-06")["productos"] if x["id"] == "papas45")
+    # quedarán 50 − 15 = 35; objetivo 5 × (7 + 2) = 45 -> faltan 10 -> 1 caja de 10
+    assert p["quedaran_en_visita"] == 35 and p["cajas_sugeridas"] == 1 and p["riesgo"] is False
+
+
+@pytest.mark.parametrize("monto", [None, "NaN", "Infinity", "abc", -5, 0])
+def test_aviso_sin_monto_confiable_no_se_aplica(pey, aws, monto):
+    v = vender_codi([{"id": "coca600", "cantidad": 1}])
+    aviso = aviso_qr("QR0001", 22.0)
+    aviso["amount"] = monto
+    r = webhook.handler(evento_webhook(aviso), None)
+    assert r["statusCode"] == 200 and cuerpo(r)["resultado"] == "revisar_monto"
+    act = cuerpo(api.handler(evento("GET", "/api/ventas/{id}", params={"id": v["id"]}), None))
+    assert act["estado"] == "revisar_monto"
+    assert existencia(aws["tabla"], "coca600") == 20
+
+
+def test_ganancia_del_top_usa_el_costo_del_momento_de_la_venta(aws):
+    api.handler(evento("POST", "/api/ventas", {"items": [{"id": "coca600", "cantidad": 2}],
+                                               "metodo": "efectivo"}), None)
+    api.handler(evento("POST", "/api/compras", {"proveedor": "Coca-Cola", "items": [
+        {"id": "coca600", "cantidad": 24, "costo_unitario": 20.5}]}), None)
+    r = cuerpo(api.handler(evento("GET", "/api/resumen", query={"fecha": "2026-12-06"}), None))
+    assert r["top"][0]["ganancia"] == 5.5 == r["ganancia_bruta"]
+
+
+def test_titular_con_simbolos_no_rompe_la_pagina(aws, monkeypatch):
+    monkeypatch.setenv("TITULAR_CUENTA", 'H&M "SA" </script>\\')
+    r = api.handler(evento("GET", "/", clave=None), None)
+    linea = next(l for l in r["body"].splitlines() if "var TITULAR" in l)
+    assert "</script>" not in linea and "&amp;" not in linea
+    import json as _j
+    valor = linea.split("=", 1)[1].strip().rstrip(";")
+    assert _j.loads(valor) == 'H&M "SA" </script>\\'
+
+
+def test_conflicto_entre_transacciones_se_reintenta():
+    from botocore.exceptions import ClientError
+
+    class Cliente:
+        def __init__(self):
+            self.n = 0
+
+        def transact_write_items(self, TransactItems):
+            self.n += 1
+            if self.n < 3:
+                raise ClientError({"Error": {"Code": "TransactionCanceledException", "Message": "x"},
+                                   "CancellationReasons": [{"Code": "None"}, {"Code": "TransactionConflict"}]},
+                                  "TransactWriteItems")
+
+    class Tabla:
+        class meta:
+            client = Cliente()
+
+    tienda._transaccion(Tabla, [{"Put": {}}])
+    assert Tabla.meta.client.n == 3
+
+
+def test_condicion_fallida_no_se_reintenta():
+    from botocore.exceptions import ClientError
+
+    class Cliente:
+        n = 0
+
+        def transact_write_items(self, TransactItems):
+            Cliente.n += 1
+            raise ClientError({"Error": {"Code": "TransactionCanceledException", "Message": "x"},
+                               "CancellationReasons": [{"Code": "ConditionalCheckFailed"}]}, "TransactWriteItems")
+
+    class Tabla:
+        class meta:
+            client = Cliente()
+
+    with pytest.raises(ClientError):
+        tienda._transaccion(Tabla, [{"Put": {}}])
+    assert Cliente.n == 1

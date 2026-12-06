@@ -239,8 +239,10 @@ def _acciones_aplicar(t, venta: dict, metodo: str, ts: int) -> list[dict]:
         }})
         acciones.append({"Update": {
             "TableName": nombre, "Key": {"pk": f"UD#{it['id']}", "sk": fecha},
-            "UpdateExpression": "ADD unidades :c",
-            "ExpressionAttributeValues": {":c": int(it["cantidad"])},
+            "UpdateExpression": "ADD unidades :c, ganancia :g",
+            "ExpressionAttributeValues": {
+                ":c": int(it["cantidad"]),
+                ":g": dinero((Decimal(it["precio"]) - Decimal(it["costo"])) * int(it["cantidad"]))},
         }})
     ahorro = costo_tarjeta(venta["total"]) if metodo == "codi" else Decimal("0.00")
     campo = "ventas_codi" if metodo == "codi" else "ventas_efectivo"
@@ -254,13 +256,27 @@ def _acciones_aplicar(t, venta: dict, metodo: str, ts: int) -> list[dict]:
     return acciones
 
 
-def _transaccion(t, acciones: list[dict]):
+def _transaccion(t, acciones: list[dict], intentos: int = 3):
     """TransactWriteItems con el cliente de la tabla.
 
     El cliente de un `boto3.resource` ya convierte tipos de Python (str, int, Decimal, list,
     dict) a atributos de DynamoDB, así que las acciones van con valores normales.
+    Si DynamoDB cancela SOLO por conflicto con otra transacción simultánea (p. ej. dos ventas
+    que suman al mismo día), se reintenta: una transacción cancelada no aplicó nada.
     """
-    t.meta.client.transact_write_items(TransactItems=acciones)
+    from botocore.exceptions import ClientError
+    for intento in range(intentos):
+        try:
+            t.meta.client.transact_write_items(TransactItems=acciones)
+            return
+        except ClientError as e:
+            codigo = e.response["Error"]["Code"]
+            motivos = set(_motivos_cancelacion(e)) - {"None"}
+            conflicto = codigo == "TransactionConflictException" or (
+                codigo == "TransactionCanceledException" and motivos == {"TransactionConflict"})
+            if not conflicto or intento == intentos - 1:
+                raise
+            time.sleep(0.05 * (2 ** intento))
 
 
 def _motivos_cancelacion(error) -> list[str]:
@@ -416,7 +432,7 @@ def registrar_pago_codi(t, venta_id: str | None, pago: dict) -> str:
     monto = pago.get("monto")
     clave = {"pk": venta["pk"], "sk": "V"}
 
-    if venta["estado"] in ESTADOS_COBRABLES and monto is not None and monto != venta["total"]:
+    if venta["estado"] in ESTADOS_COBRABLES and (monto is None or monto != venta["total"]):
         acciones = [put_pago, {"Update": {
             "TableName": t.name, "Key": clave,
             "UpdateExpression": "SET estado = :r, monto_pagado = :m, pagada_en = :ts, transaction_id = :tx",
@@ -556,10 +572,11 @@ def demanda_diaria(t, pid: str, hoy: str) -> tuple[Decimal, int]:
 def plan_resurtido(t, hoy: str | None = None) -> dict:
     """Revisión periódica (el repartidor pasa cada R días) con nivel objetivo:
 
-        d = demanda diaria promedio
-        objetivo = d × (R + colchón)            # alcanzar hasta la visita siguiente + seguridad
-        pedido   = max(0, objetivo − existencia), redondeado a cajas completas
-        riesgo   = la existencia no alcanza hasta la próxima visita + colchón
+        d          = demanda diaria promedio
+        proyectada = max(0, existencia − d × días hasta la visita)   # lo que quedará cuando llegue
+        objetivo   = d × (R + colchón)          # alcanzar hasta la visita siguiente + seguridad
+        pedido     = max(0, objetivo − proyectada), redondeado a cajas completas
+        riesgo     = la existencia no alcanza hasta la próxima visita + colchón
     """
     hoy = hoy or fecha_local()
     h = date.fromisoformat(hoy)
@@ -577,8 +594,9 @@ def plan_resurtido(t, hoy: str | None = None) -> dict:
         else:
             dias_hasta = r
         upc = max(1, int(p.get("unidades_por_caja", 1)))
+        proyectada = max(Decimal("0"), Decimal(existencia) - d * dias_hasta)
         objetivo = d * (r + colchon)
-        faltan = max(Decimal("0"), objetivo - existencia)
+        faltan = max(Decimal("0"), objetivo - proyectada)
         cajas = math.ceil(faltan / upc) if faltan > 0 else 0
         cobertura = (Decimal(existencia) / d) if d > 0 else None
         riesgo = d > 0 and existencia < d * (dias_hasta + colchon)
@@ -588,6 +606,7 @@ def plan_resurtido(t, hoy: str | None = None) -> dict:
             "dias_historial": dias_usados,
             "alcanza_dias": cobertura.quantize(Decimal("0.1")) if cobertura is not None else None,
             "dias_hasta_visita": dias_hasta, "dias_entre_visitas": r,
+            "quedaran_en_visita": proyectada.quantize(Decimal("1")),
             "unidades_por_caja": upc, "cajas_sugeridas": cajas,
             "unidades_sugeridas": cajas * upc, "costo": p["costo"],
             "costo_estimado": dinero(Decimal(p["costo"]) * cajas * upc), "riesgo": riesgo,
@@ -636,8 +655,11 @@ def resumen(t, fecha: str | None = None) -> dict:
         it = t.get_item(Key={"pk": f"UD#{p['sk']}", "sk": fecha}).get("Item")
         if it and int(it.get("unidades", 0)) > 0:
             u = int(it["unidades"])
-            top.append({"nombre": p["nombre"], "unidades": u,
-                        "ganancia": dinero((Decimal(p["precio"]) - Decimal(p["costo"])) * u)})
+            # Ganancia guardada al momento de cada venta (con el costo de ese momento).
+            g = it.get("ganancia")
+            if g is None:
+                g = (Decimal(p["precio"]) - Decimal(p["costo"])) * u
+            top.append({"nombre": p["nombre"], "unidades": u, "ganancia": dinero(g)})
     top.sort(key=lambda x: -x["unidades"])
 
     return _a_json({

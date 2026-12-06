@@ -55,6 +55,8 @@ flowchart LR
 - **Una venta se aplica en una sola transacción de DynamoDB:** se marca pagada, bajan las existencias, se suma al día y se registra el pago. O pasa todo o no pasa nada.
 - **El mismo aviso de pago nunca se aplica dos veces** (`PAGO#<transactionId>` condicional).
 - **Un pago con monto distinto al total no se aplica:** queda en "revisar monto" y se avisa al tendero.
+- **Un aviso sin monto confiable** (vacío, no numérico, cero o negativo) tampoco se aplica: queda en "revisar monto".
+- Si el QR vence, la pantalla sigue atenta 3 minutos más antes de sugerir cobrar otra vez (el banco puede avisar tarde). Si se cancela una venta y aun así llega el pago, la pantalla lo avisa.
 - **Un segundo pago** de una venta ya pagada o cancelada se registra como "pago extra" y aparece como alerta en el resumen. Nunca descuenta existencias dos veces.
 - Las ventas CoDi que no se pagan vencen solas (sin tareas programadas).
 
@@ -73,8 +75,9 @@ El 3.99 % es una tarifa **de referencia** (la del caso real del tendero) y se ca
 ```
 d        = venta diaria promedio (últimos 14 días completos; los días sin venta cuentan como 0;
            si la tienda tiene menos historia, se divide entre los días que sí tiene)
+quedará  = max(0, existencia − d × días hasta la próxima visita)   lo que habrá cuando llegue
 objetivo = d × (R + colchón)            R = días entre visitas del repartidor, colchón = 2 días
-pedido   = objetivo − existencia, redondeado hacia arriba a cajas completas
+pedido   = objetivo − quedará, redondeado hacia arriba a cajas completas
 riesgo   = existencia < d × (días hasta la próxima visita + colchón)
 ```
 
@@ -90,7 +93,7 @@ Para que el pedido sugerido funcione desde el primer minuto de la demo, `scripts
 python -m pytest -q
 ```
 
-Son 73 pruebas con AWS simulado (moto) y un servidor falso de Pey, sin llamadas reales. Cubren:
+Son 84 pruebas con AWS simulado (moto) y un servidor falso de Pey, sin llamadas reales. Cubren:
 - firma del webhook, avisos duplicados, pagos con monto distinto, pagos extra y la carrera entre dos pagos casi simultáneos;
 - vencimiento, cancelación y fallas de Pey;
 - validaciones de ventas y compras;
@@ -106,6 +109,20 @@ GitHub Actions las corre en cada push.
 > Pega los comandos tal cual, uno por uno. Lo que va entre `<...>` lo cambias tú.
 > Nunca pegues claves en un chat ni las dejes en capturas de pantalla.
 
+### 0. Requisitos (ya los tienes de Cobrado)
+
+Revisa que estos comandos respondan con un número de versión:
+
+```powershell
+python --version        # 3.12 o más nuevo
+node --version          # 20 o más nuevo
+cdk --version           # si falla: npm install -g aws-cdk
+aws --version           # AWS CLI v2
+aws sts get-caller-identity   # debe mostrar tu cuenta (usuario cdk-dev); si falla: aws configure
+```
+
+La cuenta ya tiene `cdk bootstrap` hecho en us-east-2 por Cobrado. Si alguna vez despliegas en otra cuenta o región, corre primero `cdk bootstrap aws://<número de cuenta>/us-east-2`.
+
 ### 1. Preparar la carpeta
 
 ```powershell
@@ -118,7 +135,7 @@ pip install -r requirements.txt -r requirements-dev.txt
 python -m pytest -q
 ```
 
-Debe terminar con **73 passed**. Si `Activate.ps1` marca un error de permisos, corre una vez `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` y vuelve a intentarlo.
+Debe terminar con **84 passed**. Si `Activate.ps1` marca un error de permisos, corre una vez `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` y vuelve a intentarlo.
 
 ### 2. Nombre de la tienda y titular
 

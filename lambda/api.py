@@ -38,12 +38,20 @@ def _cliente_pey():
     return _pey[1]
 
 
+def _js(texto: str) -> str:
+    """Texto como literal de JavaScript seguro dentro de <script> (comillas incluidas)."""
+    return (json.dumps(texto, ensure_ascii=False)
+            .replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+            .replace("\u2028", "\\u2028").replace("\u2029", "\\u2029"))
+
+
 def _pagina() -> dict:
     global _plantilla
     if _plantilla is None:
         _plantilla = (Path(__file__).parent / "pagina.html").read_text(encoding="utf-8")
     cuerpo = (_plantilla
               .replace("{{COMERCIO}}", html.escape(tienda.comercio()))
+              .replace("{{TITULAR_JS}}", _js(os.environ.get("TITULAR_CUENTA", "")))
               .replace("{{TITULAR}}", html.escape(os.environ.get("TITULAR_CUENTA", "")))
               .replace("{{COMISION}}", html.escape(f"{tienda.comision_tarjeta() * 100:.2f}"))
               .replace("{{IVA}}", html.escape(f"{tienda.iva() * 100:.0f}")))

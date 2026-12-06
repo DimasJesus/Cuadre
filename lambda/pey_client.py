@@ -157,9 +157,10 @@ def datos_minimos_pago(payload: dict) -> dict | None:
     if not isinstance(payload, dict) or payload.get("type") not in EVENTOS_PAGO:
         return None
     try:
-        monto = Decimal(str(payload.get("amount"))).quantize(Decimal("0.01"))
+        monto = Decimal(str(payload.get("amount")))
+        monto = monto.quantize(Decimal("0.01")) if monto.is_finite() and monto > 0 else None
     except Exception:
-        monto = None
+        monto = None  # sin monto confiable: la venta queda en "revisar_monto", nunca "pagada"
     return {
         "tipo": EVENTOS_PAGO[payload["type"]],          # "pn" o "qr"
         "evento": payload["type"],

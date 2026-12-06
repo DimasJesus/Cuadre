@@ -170,7 +170,7 @@
 <script>
 (function () {
   "use strict";
-  var TITULAR = "{{TITULAR}}";
+  var TITULAR = {{TITULAR_JS}};
   var COMISION = "{{COMISION}}";
   var IVA = "{{IVA}}";
   var BASE = location.pathname.replace(/\/+$/, "") + "/";
@@ -357,22 +357,41 @@
     m.appendChild(h("p", { clase: "nota", texto: "Concepto: " + v.concepto + (TITULAR ? " · En tu banco aparecerá como: " + TITULAR : "") }));
     var estado = h("div", { clase: "estado", texto: "Esperando el pago…" });
     m.appendChild(estado);
-    m.appendChild(h("button", { clase: "btn btn-sec", type: "button", texto: "Cancelar venta", onclick: function () {
-      api("POST", "api/ventas/" + v.id + "/cancelar").then(cerrarModal).catch(function (e) { estado.textContent = e.message; });
-    } }));
-    var inicio = Date.now();
+    var alerta = h("div");
+    m.appendChild(alerta);
+    var botonCancelar = h("button", { clase: "btn btn-sec", type: "button", texto: "Cancelar venta", onclick: function () {
+      api("POST", "api/ventas/" + v.id + "/cancelar").then(function () {
+        botonCancelar.remove();
+        estado.textContent = "Venta cancelada. Si el cliente alcanzó a pagar, aquí te avisamos.";
+        m.appendChild(h("button", { clase: "btn btn-sec", type: "button", texto: "Cerrar", onclick: cerrarModal }));
+      }).catch(function (e) { estado.textContent = e.message; });
+    } });
+    m.appendChild(botonCancelar);
+    var inicio = Date.now(), vencioEn = null;
+    function detener() { if (sondeo) { clearInterval(sondeo); sondeo = null; } }
     sondeo = setInterval(function () {
-      if (Date.now() - inicio > 11 * 60 * 1000) { clearInterval(sondeo); sondeo = null; estado.textContent = "El QR venció."; return; }
+      if (Date.now() - inicio > 14 * 60 * 1000) { detener(); return; }
       api("GET", "api/ventas/" + v.id).then(function (act) {
         if (act.estado === "pendiente") {
           var resta = Math.max(0, Math.round(act.vence - Date.now() / 1000 - 30));
           estado.textContent = "Esperando el pago… vence en " + Math.floor(resta / 60) + ":" + String(resta % 60).padStart(2, "0");
           return;
         }
-        clearInterval(sondeo); sondeo = null;
-        if (act.estado === "pagada") { carrito = {}; pintarCarrito(); mostrarPagada(act); cargarCatalogo(); }
-        else if (act.estado === "revisar_monto") mostrarRevisar(act);
-        else { estado.textContent = act.estado === "vencida" ? "El QR venció sin pago. Puedes cobrar de nuevo." : "Venta cancelada."; }
+        if (act.estado === "pagada") { detener(); carrito = {}; pintarCarrito(); mostrarPagada(act); cargarCatalogo(); return; }
+        if (act.estado === "revisar_monto") { detener(); mostrarRevisar(act); return; }
+        if (act.estado === "vencida") {
+          // El banco puede avisar tarde: seguimos atentos 3 minutos más antes de sugerir cobrar otra vez.
+          if (!vencioEn) vencioEn = Date.now();
+          if (Date.now() - vencioEn < 3 * 60 * 1000) {
+            estado.textContent = "El QR venció. Si el cliente ya pagó, el aviso puede tardar: espera antes de volver a cobrar.";
+          } else { detener(); estado.textContent = "El QR venció sin pago. Ya puedes cobrar de nuevo."; }
+          return;
+        }
+        if (act.estado === "cancelada" && act.pagos_extra) {
+          detener(); estado.textContent = "";
+          vaciarEl(alerta).appendChild(h("div", { clase: "error", texto:
+            "Llegó un pago de " + dinero(act.monto_pagado || act.total) + " de esta venta cancelada. Entrega el producto o devuélvele el dinero al cliente." }));
+        }
       }).catch(function () { /* se reintenta en el siguiente ciclo */ });
     }, 2000);
   }
@@ -482,7 +501,8 @@
         msg));
     });
     $("formula").textContent = "Cómo se calcula: pedido = venta diaria promedio × (días entre visitas + " + plan.colchon_dias +
-      " días de colchón) − lo que queda, redondeado a cajas completas. La venta diaria usa los últimos " + plan.ventana_dias + " días.";
+      " días de colchón) − lo que quedará cuando llegue el repartidor, redondeado a cajas completas. " +
+      "La venta diaria usa los últimos " + plan.ventana_dias + " días.";
   }
 
   // ---------- resumen

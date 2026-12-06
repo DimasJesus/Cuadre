@@ -100,6 +100,7 @@ def main():
     print(f"Catálogo: {nuevos} productos escritos ({len(catalogo)} en el archivo).")
 
     h = historial(catalogo, hoy)
+    precios = {p["id"]: p for p in catalogo}
     escritos = saltados = 0
     for fecha, tot in h["totales"].items():
         item = {"pk": "DIA", "sk": fecha, "simulado": True, **tot}
@@ -113,7 +114,9 @@ def main():
             continue
         for (pid, f), u in h["ud"].items():
             if f == fecha:
-                t.put_item(Item={"pk": f"UD#{pid}", "sk": f, "unidades": u, "simulado": True})
+                p = precios[pid]
+                t.put_item(Item={"pk": f"UD#{pid}", "sk": f, "unidades": u, "simulado": True,
+                                 "ganancia": tienda.dinero((Decimal(str(p["precio"])) - Decimal(str(p["costo"]))) * u)})
     print(f"Historial simulado: {escritos} días escritos, {saltados} días ya tenían datos (no se tocaron).")
 
 

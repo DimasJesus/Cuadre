@@ -1,0 +1,59 @@
+"""El stack se sintetiza y cumple las reglas de seguridad y datos."""
+import aws_cdk as cdk
+import pytest
+from aws_cdk.assertions import Match, Template
+
+from cuadre.cuadre_stack import CuadreStack, TitularFaltante, titular_obligatorio
+
+
+@pytest.fixture(scope="module")
+def plantilla():
+    app = cdk.App(context={"cuadre:titular_cuenta": "TITULAR DE PRUEBA SA",
+                           "cuadre:comercio_nombre": "Abarrotes La Esquina"})
+    return Template.from_stack(CuadreStack(app, "Prueba", env=cdk.Environment(region="us-east-2")))
+
+
+def test_tabla_se_conserva_y_tiene_respaldo(plantilla):
+    plantilla.has_resource("AWS::DynamoDB::Table", {
+        "DeletionPolicy": "Retain", "UpdateReplacePolicy": "Retain",
+        "Properties": Match.object_like({
+            "BillingMode": "PAY_PER_REQUEST",
+            "PointInTimeRecoverySpecification": {"PointInTimeRecoveryEnabled": True},
+            "TimeToLiveSpecification": {"AttributeName": "ttl", "Enabled": True},
+        }),
+    })
+
+
+def test_dos_lambdas_python_313(plantilla):
+    fns = plantilla.find_resources("AWS::Lambda::Function")
+    handlers = sorted(f["Properties"]["Handler"] for f in fns.values())
+    assert handlers == ["api.handler", "webhook.handler"]
+    assert all(f["Properties"]["Runtime"] == "python3.13" for f in fns.values())
+
+
+def test_titular_y_comercio_llegan_a_la_lambda(plantilla):
+    plantilla.has_resource_properties("AWS::Lambda::Function", {
+        "Handler": "api.handler",
+        "Environment": {"Variables": Match.object_like({
+            "TITULAR_CUENTA": "TITULAR DE PRUEBA SA", "COMERCIO_NOMBRE": "Abarrotes La Esquina",
+            "SSM_PREFIX": "/cuadre", "VIGENCIA_QR": "600"})},
+    })
+
+
+def test_solo_lee_sus_parametros_ssm(plantilla):
+    texto = str(plantilla.to_json())
+    for p in ("/cuadre/pey-api-key", "/cuadre/pey-webhook-secret", "/cuadre/clave-tienda"):
+        assert p.lstrip("/") in texto
+    assert "cobraya" not in texto
+
+
+def test_limite_de_cobros(plantilla):
+    plantilla.has_resource_properties("AWS::ApiGateway::Stage", {
+        "MethodSettings": Match.array_with([Match.object_like({
+            "HttpMethod": "POST", "ResourcePath": "/~1api~1ventas", "ThrottlingRateLimit": 2})]),
+    })
+
+
+def test_sin_titular_no_se_despliega():
+    with pytest.raises(TitularFaltante):
+        titular_obligatorio(cdk.App())

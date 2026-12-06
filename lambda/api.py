@@ -1,0 +1,159 @@
+"""Lambda de la app del tendero: sirve la página y la API JSON.
+
+Rutas:
+  GET  /                         página (pública; la API pide la clave de la tienda)
+  GET  /api/productos            catálogo
+  POST /api/ventas               {items:[{id,cantidad}], metodo:"codi"|"efectivo"}
+  GET  /api/ventas/{id}          estado de la venta (la página consulta cada 2 s)
+  POST /api/ventas/{id}/cancelar cancelar una venta CoDi que no se ha pagado
+  GET  /api/surtir               pedido sugerido para el repartidor
+  POST /api/compras              {proveedor, items:[{id,cantidad,costo_unitario?}]}
+  GET  /api/resumen?fecha=AAAA-MM-DD
+
+Todas las rutas /api/* exigen el encabezado X-Cuadre-Clave (parámetro SSM clave-tienda).
+"""
+import hmac
+import html
+import json
+import os
+import re
+from pathlib import Path
+
+import config
+import pey_client
+import tienda
+from http_utils import encabezados, json_resp, log
+
+_FECHA = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_ID = re.compile(r"^[0-9a-f]{32}$")
+_pey = None
+_plantilla = None
+
+
+def _cliente_pey():
+    global _pey
+    clave = config.obtener("pey-api-key")["pey-api-key"]
+    if _pey is None or _pey[0] != clave:
+        _pey = (clave, pey_client.PeyClient(clave))
+    return _pey[1]
+
+
+def _pagina() -> dict:
+    global _plantilla
+    if _plantilla is None:
+        _plantilla = (Path(__file__).parent / "pagina.html").read_text(encoding="utf-8")
+    cuerpo = (_plantilla
+              .replace("{{COMERCIO}}", html.escape(tienda.comercio()))
+              .replace("{{TITULAR}}", html.escape(os.environ.get("TITULAR_CUENTA", "")))
+              .replace("{{COMISION}}", html.escape(f"{tienda.comision_tarjeta() * 100:.2f}"))
+              .replace("{{IVA}}", html.escape(f"{tienda.iva() * 100:.0f}")))
+    return {
+        "statusCode": 200,
+        "headers": {
+            "Content-Type": "text/html; charset=utf-8",
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+            "Referrer-Policy": "no-referrer",
+            "X-Frame-Options": "DENY",
+            "Content-Security-Policy": ("default-src 'none'; script-src 'unsafe-inline'; "
+                                        "style-src 'unsafe-inline'; img-src data:; "
+                                        "connect-src 'self'; base-uri 'none'; form-action 'none'"),
+        },
+        "body": cuerpo,
+    }
+
+
+def _autorizado(event) -> bool:
+    enviada = encabezados(event).get("x-cuadre-clave", "")
+    try:
+        real = config.obtener("clave-tienda")["clave-tienda"]
+    except config.ConfigError:
+        log(msg="falta el parámetro clave-tienda en SSM")
+        return False
+    return bool(enviada) and hmac.compare_digest(enviada.encode(), real.encode())
+
+
+def _json_body(event) -> dict:
+    try:
+        datos = json.loads(event.get("body") or "{}")
+    except (json.JSONDecodeError, TypeError):
+        raise tienda.ErrorVenta("Solicitud inválida.") from None
+    if not isinstance(datos, dict):
+        raise tienda.ErrorVenta("Solicitud inválida.")
+    return datos
+
+
+def _crear_venta(event) -> dict:
+    datos = _json_body(event)
+    t = tienda.tabla()
+    venta = tienda.crear_venta(t, datos.get("items"), datos.get("metodo"))
+    venta_id = venta["pk"].split("#", 1)[1]
+    if venta["metodo"] == "codi":
+        try:
+            qr = _cliente_pey().crear_qr(
+                venta["total"], tienda.concepto(venta["numero"]),
+                {"venta": venta_id, "origen": "cuadre"},
+                num_ref=pey_client.num_ref_para(venta["numero"]),
+                expiracion=tienda.vigencia_qr())
+        except (pey_client.PeyError, config.ConfigError, ValueError) as e:
+            log(msg="qr rechazado", venta=venta_id, status=getattr(e, "status", None),
+                error_tipo=getattr(e, "tipo", None), request_id=getattr(e, "request_id", None))
+            tienda.marcar_error_qr(t, venta_id)
+            return json_resp(502, {"error": "No se pudo generar el QR de CoDi. Intenta de nuevo o cobra en efectivo."})
+        tienda.guardar_qr(t, venta_id, qr)
+        venta = tienda.obtener_venta(t, venta_id)
+    log(msg="venta creada", venta=venta_id, numero=venta["numero"], metodo=venta["metodo"])
+    return json_resp(201, _con_alertas(t, venta))
+
+
+def _con_alertas(t, venta: dict) -> dict:
+    vista = tienda.vista_venta(venta)
+    if venta["estado"] == "pagada":
+        vista["alertas_resurtido"] = tienda.alertas_para(t, [i["id"] for i in venta["items"]])
+    return vista
+
+
+def handler(event, context):
+    metodo = event.get("httpMethod", "GET")
+    recurso = event.get("resource") or event.get("path") or "/"
+    params = event.get("pathParameters") or {}
+
+    if metodo == "GET" and recurso == "/":
+        return _pagina()
+    if not _autorizado(event):
+        return json_resp(401, {"error": "Clave de la tienda incorrecta."})
+
+    t = tienda.tabla()
+    try:
+        if metodo == "GET" and recurso == "/api/productos":
+            return json_resp(200, {"comercio": tienda.comercio(),
+                                   "productos": [tienda.vista_producto(p) for p in tienda.productos(t)]})
+        if metodo == "POST" and recurso == "/api/ventas":
+            return _crear_venta(event)
+        if recurso.startswith("/api/ventas/{id}"):
+            venta_id = params.get("id", "")
+            if not _ID.match(venta_id):
+                return json_resp(404, {"error": "Venta no encontrada."})
+            venta = tienda.obtener_venta(t, venta_id)
+            if venta is None:
+                return json_resp(404, {"error": "Venta no encontrada."})
+            if metodo == "GET" and recurso == "/api/ventas/{id}":
+                return json_resp(200, _con_alertas(t, tienda.vencer_si_toca(t, venta)))
+            if metodo == "POST" and recurso == "/api/ventas/{id}/cancelar":
+                return json_resp(200, tienda.vista_venta(tienda.cancelar_venta(t, venta_id)))
+        if metodo == "GET" and recurso == "/api/surtir":
+            return json_resp(200, tienda.plan_resurtido(t))
+        if metodo == "POST" and recurso == "/api/compras":
+            datos = _json_body(event)
+            return json_resp(201, tienda.registrar_compra(t, datos.get("proveedor"), datos.get("items")))
+        if metodo == "GET" and recurso == "/api/resumen":
+            fecha = (event.get("queryStringParameters") or {}).get("fecha")
+            if fecha and not _FECHA.match(fecha):
+                return json_resp(400, {"error": "Fecha inválida (AAAA-MM-DD)."})
+            try:
+                return json_resp(200, tienda.resumen(t, fecha))
+            except ValueError:
+                return json_resp(400, {"error": "Fecha inválida (AAAA-MM-DD)."})
+    except tienda.ErrorVenta as e:
+        return json_resp(400, {"error": str(e)})
+    return json_resp(404, {"error": "Ruta no encontrada."})

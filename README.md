@@ -1,0 +1,207 @@
+# Cuadre
+
+**La tiendita cobra con CoDi, sabe cuánto gana de verdad y cuánto pedirle al proveedor.**
+
+Proyecto para el Hackatón México 2026 (Pey · CoDi). © 2026 Jesús Dimas. Todos los derechos reservados.
+
+---
+
+## El problema
+
+En la tienda de la esquina el margen es de centavos. Un tendero lo explicaba así en un grupo de comerciantes: la Coca-Cola de 600 ml le cuesta **$19.25** y la vende en **$22.00**, así que gana **$2.75**. Si el cliente paga con tarjeta, la terminal cobra 3.99 % más IVA (**$1.02**), y él no puede pasarle esa comisión al cliente. Le quedan **$1.73**: la terminal se lleva más de un tercio de su ganancia.
+
+Además, muchas tiendas llevan sus cuentas en libreta. No saben con certeza cuánto ganaron en el día y le piden al repartidor "al tanteo".
+
+## Qué hace Cuadre
+
+Una app web para el tendero donde **todo sale de las ventas**:
+
+1. **Vender.** El tendero toca los productos (o los escanea con un lector USB) y cobra con un **QR de CoDi** o en efectivo. Cuando el banco confirma el pago, Cuadre lo marca solo y le muestra **cuánto conservó de su ganancia frente a cobrar con tarjeta**. En ese mismo momento bajan las existencias y, si algún producto no alcanza hasta la próxima visita del repartidor, aparece el aviso.
+2. **Surtir.** Cuando llega el repartidor, Cuadre sugiere **cuántas cajas pedir** de cada producto según lo que se vende al día. Lo que llegó se registra como gasto y suma a las existencias.
+3. **Resumen.** Muestra la ganancia del día (ventas − costo de lo vendido), las compras a proveedores, las comisiones que no se pagaron y los productos más vendidos. Ya no hace falta la libreta.
+
+No es solo una caja para cobrar: sirve para **proteger el margen y resurtir con datos**.
+
+## Cómo usa la API de Pey
+
+| Paso | Llamada |
+|---|---|
+| El tendero cobra con CoDi | `POST /codi/qr` con el monto calculado en el servidor, una vigencia de 600 s (nunca 0, porque sin vigencia se podría pagar varias veces), el concepto `"{tienda} V{número}"` y la metadata `{"venta": id}` |
+| El cliente paga en su app bancaria | Pey envía `codi.qr.payment_received` a `POST /webhook/pey` |
+| Cuadre confirma | Verifica la firma (Standard Webhooks), aplica el pago **una sola vez** y la página del tendero cambia a "pagada" en menos de 2 s |
+
+La pantalla del QR dice claramente quién cobra y cuánto: el monto, el concepto y "En tu banco aparecerá como: {titular}" (regla 7.3).
+
+## Arquitectura
+
+```mermaid
+flowchart LR
+  T[Tendero<br/>navegador] -- clave de la tienda --> AG[API Gateway]
+  AG --> API[Lambda api.py]
+  API -- POST /codi/qr --> PEY[(API de Pey)]
+  PEY -- webhook firmado --> AG
+  AG --> WH[Lambda webhook.py]
+  API --> DB[(DynamoDB)]
+  WH --> DB
+```
+
+- **AWS CDK (Python):** API Gateway, 2 Lambdas en Python 3.13 y 1 tabla de DynamoDB (región us-east-2).
+- **Secretos en SSM Parameter Store** (SecureString): `/cuadre/pey-api-key`, `/cuadre/pey-webhook-secret`, `/cuadre/clave-tienda`. No hay ningún secreto en el código.
+- Las Lambdas solo usan la librería estándar de Python y boto3, así que no hay dependencias que empaquetar.
+
+## Reglas a prueba de errores (poka-yoke)
+
+- **El total lo calcula el servidor** con los precios del catálogo. El navegador solo dice qué productos y cuántos.
+- **Una venta se aplica en una sola transacción de DynamoDB:** se marca pagada, bajan las existencias, se suma al día y se registra el pago. O pasa todo o no pasa nada.
+- **El mismo aviso de pago nunca se aplica dos veces** (`PAGO#<transactionId>` condicional).
+- **Un pago con monto distinto al total no se aplica:** queda en "revisar monto" y se avisa al tendero.
+- **Un segundo pago** de una venta ya pagada o cancelada se registra como "pago extra" y aparece como alerta en el resumen. Nunca descuenta existencias dos veces.
+- Las ventas CoDi que no se pagan vencen solas (sin tareas programadas).
+
+## Los cálculos
+
+**Ahorro frente a tarjeta** (por venta CoDi):
+
+```
+comisión evitada = total × 3.99 % × (1 + 16 % IVA)
+```
+
+El 3.99 % es una tarifa **de referencia** (la del caso real del tendero) y se cambia con el contexto `cuadre:comision_tarjeta` en `cdk.json`. Supuesto: hoy la API de Pey no cobra comisión. Si el intermediario cobrara en el futuro, el ahorro neto sería la diferencia entre las dos comisiones.
+
+**Pedido sugerido** (revisión periódica con nivel objetivo, el modelo clásico de inventarios cuando el proveedor pasa cada R días):
+
+```
+d        = venta diaria promedio (últimos 14 días completos; los días sin venta cuentan como 0;
+           si la tienda tiene menos historia, se divide entre los días que sí tiene)
+objetivo = d × (R + colchón)            R = días entre visitas del repartidor, colchón = 2 días
+pedido   = objetivo − existencia, redondeado hacia arriba a cajas completas
+riesgo   = existencia < d × (días hasta la próxima visita + colchón)
+```
+
+**Resumen:** ganancia del día = ventas − costo de lo vendido. Las compras a proveedores son dinero que salió de la caja (flujo de efectivo) y no cambian la ganancia del día.
+
+## Datos simulados
+
+Para que el pedido sugerido funcione desde el primer minuto de la demo, `scripts/sembrar_datos.py` carga un catálogo de ejemplo y **14 días de ventas simuladas**. Todo lo simulado queda marcado (`simulado = true`) y la app lo muestra así: en el resumen aparece la etiqueta "Datos simulados" y en la gráfica los días simulados salen con barras rayadas. Los precios del catálogo son de ejemplo, salvo el de la Coca-Cola 600 ml, que viene del caso real. Las ventas que se hagan en la demo son reales.
+
+## Pruebas
+
+```powershell
+python -m pytest -q
+```
+
+Son 73 pruebas con AWS simulado (moto) y un servidor falso de Pey, sin llamadas reales. Cubren:
+- firma del webhook, avisos duplicados, pagos con monto distinto, pagos extra y la carrera entre dos pagos casi simultáneos;
+- vencimiento, cancelación y fallas de Pey;
+- validaciones de ventas y compras;
+- las fórmulas de resurtido y del resumen (incluido el caso de la Coca: $2.75 contra $1.73);
+- la plantilla de CDK (tabla con RETAIN y respaldo, límites de cobro y parámetros).
+
+GitHub Actions las corre en cada push.
+
+---
+
+## Guía de despliegue (Windows, PowerShell)
+
+> Pega los comandos tal cual, uno por uno. Lo que va entre `<...>` lo cambias tú.
+> Nunca pegues claves en un chat ni las dejes en capturas de pantalla.
+
+### 1. Preparar la carpeta
+
+```powershell
+cd $HOME
+Expand-Archive -Path "$HOME\Downloads\cuadre.zip" -DestinationPath "$HOME" -Force
+cd $HOME\cuadre
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt -r requirements-dev.txt
+python -m pytest -q
+```
+
+Debe terminar con **73 passed**. Si `Activate.ps1` marca un error de permisos, corre una vez `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` y vuelve a intentarlo.
+
+### 2. Nombre de la tienda y titular
+
+1. En `cdk.json`, cambia `"cuadre:comercio_nombre"` si quieres otro nombre (sale en el concepto del cobro).
+2. Crea el archivo del titular (no se sube a GitHub):
+
+```powershell
+notepad cdk.context.json
+```
+
+Escribe esto con tu nombre **como lo muestra el banco** (el mismo que usaste en Cobrado) y guarda:
+
+```json
+{"cuadre:titular_cuenta": "<NOMBRE COMO LO MUESTRA EL BANCO>"}
+```
+
+### 3. API key nueva de Pey
+
+En `portal.pey.mx/developers`, crea una API key nueva llamada **CUADRE**, ligada a tu cuenta bancaria real (igual que la de Cobrado). Tiene que ser una key nueva porque cada key admite un solo webhook.
+
+### 4. Secretos en AWS (Parameter Store)
+
+En la consola de AWS (región **us-east-2, Ohio**), ve a **Systems Manager → Parameter Store → Create parameter** y crea estos dos. Para cada uno: tipo **SecureString**, KMS key por defecto, y pega el valor sin espacios.
+
+| Nombre | Valor |
+|---|---|
+| `/cuadre/pey-api-key` | la API key CUADRE |
+| `/cuadre/clave-tienda` | una clave para entrar a la app (mínimo 10 caracteres) |
+
+Para generar una clave al azar en PowerShell:
+
+```powershell
+-join ((48..57) + (97..122) | Get-Random -Count 12 | ForEach-Object {[char]$_})
+```
+
+### 5. Desplegar
+
+```powershell
+cdk deploy
+```
+
+Escribe `y` cuando pregunte. Al final copia las salidas: **AppUrl** (la app del tendero), **PeyWebhookUrl** y **WebhookLogs**.
+
+### 6. Webhook de Pey
+
+1. En `portal.pey.mx/developers`, ve al ⚙️ de la key CUADRE, pega **PeyWebhookUrl** y dale **Crear Webhook**.
+2. Copia el **secreto** del webhook (empieza con `whsec_`) y créalo en Parameter Store como `/cuadre/pey-webhook-secret` (SecureString).
+
+### 7. Datos de ejemplo
+
+```powershell
+python scripts\sembrar_datos.py
+```
+
+Carga el catálogo y 14 días simulados. Puedes correrlo otra vez sin problema: no sobrescribe días con ventas reales.
+
+### 8. Prueba real con $0.01
+
+1. Abre **AppUrl** y escribe la clave de la tienda.
+2. Toca **"Prueba CoDi ($0.01)"** y luego **Cobrar con CoDi**.
+3. Escanea el QR con la app de tu banco y paga.
+4. En menos de 2 segundos debe aparecer "✓ $0.01 · pagada con CoDi".
+
+Si no cambia, revisa los logs del webhook (el nombre del grupo es la salida **WebhookLogs** de `cdk deploy`):
+
+```powershell
+aws logs tail <WebhookLogs> --since 15m --region us-east-2 --format short
+```
+
+Si la app dice "Clave de la tienda incorrecta", revisa que exista `/cuadre/clave-tienda` y que la escribiste igual.
+
+---
+
+## Limitaciones y siguientes pasos
+
+- **Cada tendero necesita su propia cuenta de cobro en Pey**, porque el dinero llega a quien genera el cobro. En la demo, el cobro llega a la cuenta del autor.
+- El rival real de CoDi en la tiendita es el **efectivo**, no solo la tarjeta. Frente al efectivo, Cuadre aporta que no hay que dar cambio, que hay menos dinero en la caja y que todo queda registrado. Es el control del tendero, no un reporte a Hacienda.
+- Siguientes pasos:
+  - estacionalidad real (meses de historia);
+  - pagarle al proveedor con CoDi (el proveedor necesitaría su propia cuenta);
+  - lectura de códigos con la cámara del celular;
+  - varios usuarios por tienda.
+
+## Código reutilizado
+
+Ver [docs/declaracion-codigo.md](docs/declaracion-codigo.md).

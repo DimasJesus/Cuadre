@@ -1,0 +1,27 @@
+# Declaración de código previo y de terceros (sección 9.2 de las reglas)
+
+## Qué se reutilizó
+
+Cuadre reutiliza piezas de **Cobrado**, otro proyecto mío que también se construyó durante el Periodo de Construcción de este Hackatón (diciembre de 2026) y que se entrega por separado. Son proyectos distintos: Cobrado cobra pedidos de tiendas Shopify y Cuadre es la app de mostrador de una tiendita.
+
+| Archivo de Cuadre | Origen | Cambios |
+|---|---|---|
+| `lambda/signature.py` | Cobrado | Sin cambios (verificación Standard Webhooks) |
+| `lambda/http_utils.py` | Cobrado | Sin cambios |
+| `lambda/config.py` | Cobrado | Prefijo de SSM `/cuadre` |
+| `lambda/pey_client.py` | Cobrado | Lectura de la metadata `venta` y numRef por número de venta |
+| `tests/unit/test_pey_signature.py` | Cobrado | Sin cambios |
+| Estructura del stack de CDK, `cdk.json` y flujo de GitHub Actions | Cobrado | Adaptados a Cuadre |
+
+## Qué se construyó para Cuadre (6 dic 2026 en adelante)
+
+- La lógica de negocio (`lambda/tienda.py`): ventas, aplicación atómica de pagos, existencias, resurtido por revisión periódica, compras como gasto y resumen del día.
+- La API del tendero (`lambda/api.py`) y el webhook (`lambda/webhook.py`).
+- La página del tendero (`lambda/pagina.html`): Vender, Surtir y Resumen.
+- El stack `CuadreStack`, el script de datos simulados y las pruebas del flujo completo.
+- La integración con la API de Pey (`/codi/qr` + webhook), que es nueva para este proyecto: tiene su propia API key, su propio webhook y su propia lógica de aplicación de pagos.
+
+## Terceros
+
+- AWS CDK y boto3 (Apache 2.0) y moto (Apache 2.0, solo en pruebas).
+- No se usa código de otras personas.

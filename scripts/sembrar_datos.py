@@ -1,0 +1,121 @@
+"""Carga el catálogo de ejemplo y 14 días de historial SIMULADO en la tabla de Cuadre.
+
+Uso (PowerShell, con el entorno activado y credenciales de AWS):
+    python scripts/sembrar_datos.py                 # catálogo (si no existe) + historial simulado
+    python scripts/sembrar_datos.py --reiniciar-catalogo   # vuelve a escribir el catálogo
+
+Reglas de seguridad:
+- Busca la tabla en las salidas del stack CuadreStack (no hay que copiar nombres).
+- Solo escribe días ANTERIORES a hoy y nunca sobrescribe un día que ya tenga datos reales.
+- Todo lo que inventa queda marcado con simulado = true (la app lo muestra como "simulado").
+"""
+import argparse
+import json
+import random
+import sys
+from datetime import date, timedelta
+from decimal import Decimal
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lambda"))
+import tienda  # noqa: E402
+
+REGION = "us-east-2"
+STACK = "CuadreStack"
+
+
+def nombre_tabla() -> str:
+    import boto3
+    cf = boto3.client("cloudformation", region_name=REGION)
+    salidas = cf.describe_stacks(StackName=STACK)["Stacks"][0].get("Outputs", [])
+    for s in salidas:
+        if s["OutputKey"] == "TableName":
+            return s["OutputValue"]
+    sys.exit("No encontré la salida TableName del stack. ¿Ya corriste cdk deploy?")
+
+
+def poisson(rng: random.Random, media: float) -> int:
+    """Número de ventas de un día (distribución de Poisson, método de Knuth)."""
+    if media <= 0:
+        return 0
+    import math
+    limite, k, p = math.exp(-media), 0, 1.0
+    while True:
+        p *= rng.random()
+        if p <= limite:
+            return k
+        k += 1
+
+
+def historial(catalogo: list[dict], hoy: date, dias: int = 14, semilla: int = 2026) -> dict:
+    """Genera unidades por producto y día + totales diarios (todo simulado)."""
+    rng = random.Random(semilla)
+    ud, totales = {}, {}
+    for k in range(dias, 0, -1):
+        d = hoy - timedelta(days=k)
+        factor = 1.3 if d.weekday() >= 5 else 1.0  # fin de semana vende más
+        ingresos = costo = Decimal("0")
+        piezas = 0
+        for p in catalogo:
+            if p.get("prueba"):
+                continue
+            u = poisson(rng, p.get("demanda_simulada", 0) * factor)
+            if u:
+                ud[(p["id"], d.isoformat())] = u
+                ingresos += Decimal(str(p["precio"])) * u
+                costo += Decimal(str(p["costo"])) * u
+                piezas += u
+        parte_codi = tienda.dinero(ingresos * Decimal(str(rng.uniform(0.08, 0.2))))
+        totales[d.isoformat()] = {
+            "ingresos": tienda.dinero(ingresos), "costo_vendido": tienda.dinero(costo),
+            "ventas_codi": parte_codi, "ventas_efectivo": tienda.dinero(ingresos - parte_codi),
+            "num_ventas": max(1, round(piezas / 2.4)) if piezas else 0,
+            "ahorro_comisiones": tienda.costo_tarjeta(parte_codi),
+        }
+    return {"ud": ud, "totales": totales}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--reiniciar-catalogo", action="store_true")
+    args = ap.parse_args()
+
+    import boto3
+    from botocore.exceptions import ClientError
+
+    t = boto3.resource("dynamodb", region_name=REGION).Table(nombre_tabla())
+    datos = json.loads((Path(__file__).parent / "catalogo_ejemplo.json").read_text(encoding="utf-8"))
+    catalogo = datos["productos"]
+    hoy = date.fromisoformat(tienda.fecha_local())
+
+    existentes = {p["sk"] for p in tienda.productos(t)}
+    nuevos = 0
+    for p in catalogo:
+        if p["id"] in existentes and not args.reiniciar_catalogo:
+            continue
+        p = dict(p)
+        p["ultima_visita"] = (hoy - timedelta(days=int(p.pop("visita_hace_dias", 0)))).isoformat()
+        tienda.guardar_producto(t, p)
+        nuevos += 1
+    print(f"Catálogo: {nuevos} productos escritos ({len(catalogo)} en el archivo).")
+
+    h = historial(catalogo, hoy)
+    escritos = saltados = 0
+    for fecha, tot in h["totales"].items():
+        item = {"pk": "DIA", "sk": fecha, "simulado": True, **tot}
+        try:
+            t.put_item(Item=item, ConditionExpression="attribute_not_exists(pk)")
+            escritos += 1
+        except ClientError as e:
+            if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
+                raise
+            saltados += 1
+            continue
+        for (pid, f), u in h["ud"].items():
+            if f == fecha:
+                t.put_item(Item={"pk": f"UD#{pid}", "sk": f, "unidades": u, "simulado": True})
+    print(f"Historial simulado: {escritos} días escritos, {saltados} días ya tenían datos (no se tocaron).")
+
+
+if __name__ == "__main__":
+    main()

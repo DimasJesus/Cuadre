@@ -8,6 +8,7 @@ Modelo de datos (pk / sk):
                                         estado, creada, vence, fecha, qr_id, recibido, cambio...
 - "SEQ"             / "VENTA"        -> contador atómico del número de venta
 - "REF#<qr_id>"     / "R"            -> de qué venta es un QR de pey (para el webhook)
+- "REF#PN#<tx_id>"  / "R"            -> de qué venta es un cobro al celular de pey (el teléfono NO se guarda)
 - "PAGO#<tx_id>"    / "P"            -> idempotencia: un aviso de pago se aplica UNA vez
 - "UD#<id_producto>"/ <AAAA-MM-DD>   -> unidades vendidas por producto y día (pronóstico)
 - "DIA"             / <AAAA-MM-DD>   -> totales del día: ingresos, costo_vendido, compras...
@@ -104,6 +105,13 @@ def ventana_dias() -> int:
 
 def vigencia_qr() -> int:
     return int(os.environ.get("VIGENCIA_QR", "600"))
+
+
+def vigencia_pn() -> int:
+    return int(os.environ.get("VIGENCIA_PN", "360"))
+
+
+MAX_ENVIOS_PN = 3
 
 
 def comercio() -> str:
@@ -274,8 +282,10 @@ def armar_venta(t, lineas) -> dict:
         if p is None:
             raise ErrorVenta("Uno de los productos ya no existe en el catálogo.")
         precio, costo = dinero(p["precio"]), dinero(p["costo"])
-        items.append({"id": pid, "nombre": p["nombre"], "cantidad": cant,
-                      "precio": precio, "costo": costo})
+        renglon = {"id": pid, "nombre": p["nombre"], "cantidad": cant, "precio": precio, "costo": costo}
+        if p.get("prueba"):
+            renglon["prueba"] = True
+        items.append(renglon)
         total += precio * cant
         costo_total += costo * cant
     total = dinero(total)
@@ -391,6 +401,8 @@ def crear_venta(t, lineas, metodo: str, recibido=None, cambio=None) -> dict:
     if metodo != "efectivo" and (recibido is not None or cambio is not None):
         raise ErrorVenta("El monto recibido solo aplica a ventas en efectivo.")
     v = armar_venta(t, lineas)
+    if metodo == "efectivo" and any(it.get("prueba") for it in v["items"]):
+        raise ErrorVenta("El producto de prueba solo se cobra con CoDi.")
     efectivo = _efectivo_recibido(v["total"], recibido, cambio) if metodo == "efectivo" else {}
     ts = ahora()
     venta = {
@@ -425,6 +437,57 @@ def guardar_qr(t, venta_id: str, qr: dict) -> None:
         valores[":txt"] = qr["qrString"]
     t.update_item(Key={"pk": f"VENTA#{venta_id}", "sk": "V"}, UpdateExpression=expr,
                   ConditionExpression="estado = :pend", ExpressionAttributeValues=valores)
+
+
+def guardar_pn(t, venta_id: str, transaction_id: str, vence_pn: int) -> dict | None:
+    """Liga un cobro al celular a la venta (REF para el webhook) y extiende su vigencia.
+
+    No recibe ni guarda el teléfono. Regresa la venta actualizada, o None si mientras tanto
+    dejó de estar pendiente (p. ej. ya la pagaron por QR): ese caso lo cubre el pago extra.
+    """
+    from botocore.exceptions import ClientError
+    t.put_item(Item={"pk": f"REF#PN#{transaction_id}", "sk": "R", "venta": venta_id,
+                     "ttl": ahora() + 30 * 86400})
+    try:
+        r = t.update_item(
+            Key={"pk": f"VENTA#{venta_id}", "sk": "V"},
+            UpdateExpression="SET pn_vence = :pv, vence = if_not_exists(vence, :v) ADD envios_pn :uno",
+            ConditionExpression="estado = :p",
+            ExpressionAttributeValues={":pv": vence_pn, ":v": vence_pn + 30, ":uno": 1, ":p": "pendiente"},
+            ReturnValues="ALL_NEW")
+        venta = r["Attributes"]
+    except ClientError as e:
+        if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
+            raise
+        return None
+    if int(venta.get("vence", 0)) < vence_pn + 30:
+        # La venta sigue cobrable mientras alguna de sus solicitudes (QR o celular) esté vigente.
+        try:
+            t.update_item(Key={"pk": f"VENTA#{venta_id}", "sk": "V"}, UpdateExpression="SET vence = :v",
+                          ConditionExpression="estado = :p AND vence < :v",
+                          ExpressionAttributeValues={":v": vence_pn + 30, ":p": "pendiente"})
+            venta["vence"] = vence_pn + 30
+        except ClientError as e:
+            if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
+                raise
+    return venta
+
+
+def validar_envio_pn(venta: dict) -> None:
+    """Solo ventas CoDi pendientes y como máximo MAX_ENVIOS_PN envíos por venta."""
+    if venta.get("metodo") != "codi":
+        raise ErrorVenta("Solo las ventas con CoDi se pueden cobrar al celular.")
+    if venta.get("estado") != "pendiente":
+        raise ErrorVenta("Esta venta ya no está esperando pago. Cobra otra vez.")
+    if int(venta.get("envios_pn", 0)) >= MAX_ENVIOS_PN:
+        raise ErrorVenta(f"Ya se enviaron {MAX_ENVIOS_PN} solicitudes al celular. Muestra el QR o cobra otra vez.")
+
+
+def venta_por_pn(t, transaction_id: str | None) -> str | None:
+    if not transaction_id:
+        return None
+    item = t.get_item(Key={"pk": f"REF#PN#{transaction_id}", "sk": "R"}).get("Item")
+    return item["venta"] if item else None
 
 
 def marcar_error_qr(t, venta_id: str) -> None:
@@ -530,6 +593,7 @@ def vista_venta(venta: dict) -> dict:
         "creada": venta["creada"], "vence": venta.get("vence"), "concepto": concepto(venta["numero"]),
         "qr_imagen": venta.get("qr_imagen") if venta["estado"] == "pendiente" else None,
         "qr_texto": venta.get("qr_texto") if venta["estado"] == "pendiente" else None,
+        "pn_vence": venta.get("pn_vence"), "envios_pn": venta.get("envios_pn", 0),
     }
     if "recibido" in venta:
         base["recibido"] = venta["recibido"]

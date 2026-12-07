@@ -65,6 +65,7 @@ class CuadreStack(Stack):
             "COLCHON_DIAS": str(ctx("cuadre:colchon_dias") or "2"),
             "VENTANA_DIAS": "14",
             "VIGENCIA_QR": "600",
+            "VIGENCIA_PN": "360",
         }
         codigo = _lambda.Code.from_asset("lambda", exclude=["__pycache__", "*.pyc"])
 
@@ -104,7 +105,8 @@ class CuadreStack(Stack):
                 stage_name="prod",
                 throttling_rate_limit=20,
                 throttling_burst_limit=40,
-                method_options={"/api/ventas/POST": limite_cobro},
+                method_options={"/api/ventas/POST": limite_cobro,
+                                "/api/ventas/{id}/celular/POST": limite_cobro},
             ),
         )
         integ = apigw.LambdaIntegration(api_fn)
@@ -117,6 +119,7 @@ class CuadreStack(Stack):
         venta.add_method("GET", integ)
         venta.add_resource("cancelar").add_method("POST", integ)
         venta.add_resource("anular").add_method("POST", integ)
+        venta.add_resource("celular").add_method("POST", integ)
         raiz.add_resource("surtir").add_method("GET", integ)
         raiz.add_resource("compras").add_method("POST", integ)
         raiz.add_resource("resumen").add_method("GET", integ)

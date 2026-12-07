@@ -8,6 +8,8 @@ Rutas:
   GET  /api/ventas/{id}          estado de la venta (la página consulta cada 2 s)
   POST /api/ventas/{id}/cancelar cancelar una venta CoDi que no se ha pagado
   POST /api/ventas/{id}/anular   deshacer una venta en efectivo (primeros 5 minutos)
+  POST /api/ventas/{id}/celular  {telefono} cobrar la venta CoDi pendiente al celular (/codi/pn);
+                                 el teléfono no se guarda ni se loguea
   GET  /api/surtir               pedido sugerido para el repartidor
   POST /api/compras              {proveedor, items:[{id,cantidad,costo_unitario?}]}
   GET  /api/resumen?fecha=AAAA-MM-DD
@@ -117,6 +119,31 @@ def _crear_venta(event) -> dict:
     return json_resp(201, _con_alertas(t, venta))
 
 
+def _cobro_celular(event, t, venta: dict) -> dict:
+    """Manda la solicitud de cobro CoDi al celular del cliente para una venta CoDi pendiente."""
+    venta_id = venta["pk"].split("#", 1)[1]
+    venta = tienda.vencer_si_toca(t, venta)
+    tienda.validar_envio_pn(venta)
+    telefono = pey_client.normalizar_telefono(_json_body(event).get("telefono"))
+    if telefono is None:
+        raise tienda.ErrorVenta("Revisa el número: deben ser 10 dígitos.")
+    vigencia = tienda.vigencia_pn()
+    try:
+        r = _cliente_pey().cobro_push(
+            venta["total"], telefono, tienda.concepto(venta["numero"]),
+            {"venta": venta_id, "origen": "cuadre"},
+            num_ref=pey_client.num_ref_para(venta["numero"]), expiracion=vigencia)
+    except (pey_client.PeyError, config.ConfigError, ValueError) as e:
+        # Nunca se loguea el teléfono ni el mensaje de pey (podría repetirlo).
+        log(msg="cobro al celular rechazado", venta=venta_id, status=getattr(e, "status", None),
+            error_tipo=getattr(e, "tipo", None), request_id=getattr(e, "request_id", None))
+        return json_resp(502, {"error": "No se pudo enviar el cobro al celular. Revisa el número o muestra el QR."})
+    del telefono
+    actual = tienda.guardar_pn(t, venta_id, r["transactionId"], tienda.ahora() + vigencia)
+    log(msg="cobro al celular enviado", venta=venta_id, numero=venta["numero"])
+    return json_resp(200, _con_alertas(t, actual or tienda.obtener_venta(t, venta_id)))
+
+
 def _con_alertas(t, venta: dict) -> dict:
     vista = tienda.vista_venta(venta)
     if venta["estado"] == "pagada":
@@ -154,6 +181,8 @@ def handler(event, context):
                 return json_resp(200, _con_alertas(t, tienda.vencer_si_toca(t, venta)))
             if metodo == "POST" and recurso == "/api/ventas/{id}/cancelar":
                 return json_resp(200, tienda.vista_venta(tienda.cancelar_venta(t, venta_id)))
+            if metodo == "POST" and recurso == "/api/ventas/{id}/celular":
+                return _cobro_celular(event, t, venta)
             if metodo == "POST" and recurso == "/api/ventas/{id}/anular":
                 anulada = tienda.anular_venta(t, venta_id)
                 log(msg="venta anulada", venta=venta_id, numero=anulada["numero"])

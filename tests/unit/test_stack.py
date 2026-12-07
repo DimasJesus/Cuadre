@@ -62,3 +62,14 @@ def test_sin_titular_no_se_despliega():
 def test_ruta_para_deshacer_efectivo(plantilla):
     partes = {r["Properties"]["PathPart"] for r in plantilla.find_resources("AWS::ApiGateway::Resource").values()}
     assert {"ventas", "{id}", "cancelar", "anular"} <= partes
+
+
+def test_cobro_al_celular_tiene_ruta_limite_y_vigencia(plantilla):
+    partes = {r["Properties"]["PathPart"] for r in plantilla.find_resources("AWS::ApiGateway::Resource").values()}
+    assert "celular" in partes
+    plantilla.has_resource_properties("AWS::ApiGateway::Stage", {
+        "MethodSettings": Match.array_with([Match.object_like({
+            "HttpMethod": "POST", "ResourcePath": "/~1api~1ventas~1{id}~1celular", "ThrottlingRateLimit": 2})]),
+    })
+    plantilla.has_resource_properties("AWS::Lambda::Function", {
+        "Handler": "api.handler", "Environment": {"Variables": Match.object_like({"VIGENCIA_PN": "360"})}})

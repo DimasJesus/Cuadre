@@ -39,6 +39,8 @@ class FakePey:
             raise urllib.error.HTTPError(req.full_url, self.falla, "error", {},
                                          io.BytesIO(b'{"error":{"type":"INTERNAL","message":"falla"}}'))
         self.n += 1
+        if req.full_url.endswith("/codi/pn"):
+            return _Resp({"transactionId": f"PN{self.n:04d}", "codiId": f"CODI{self.n:04d}"})
         return _Resp({"id": f"QR{self.n:04d}", "qrString": "codi-qr-texto",
                       "qrImage": base64.b64encode(b"png-falso").decode()})
 
@@ -68,6 +70,15 @@ def aviso_qr(qr_id: str, monto, tx: str = "TX1", venta: str | None = None):
         meta["externalMetadata"] = {"venta": venta, "origen": "cuadre"}
     return {"type": "codi.qr.payment_received", "transactionId": tx, "codiQrId": qr_id,
             "amount": monto, "datePaid": "2026-12-06T18:01:00Z", "metadata": meta, "concept": "x"}
+
+
+def aviso_pn(transaction_id: str, monto, venta: str | None = None):
+    """Aviso codi.pn.payment_received (campos según la documentación de pey)."""
+    meta = {"clabe": "0000", "bankCode": "40012", "phoneNumber": "5512345678"}
+    if venta:
+        meta["externalMetadata"] = {"venta": venta, "origen": "cuadre"}
+    return {"type": "codi.pn.payment_received", "transactionId": transaction_id, "amount": monto,
+            "datePaid": "2026-12-06T18:02:00Z", "metadata": meta, "concept": "x", "numRef": "1"}
 
 
 def cuerpo(resp: dict) -> dict:

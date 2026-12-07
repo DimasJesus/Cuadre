@@ -47,7 +47,9 @@ def handler(event, context):
         return json_resp(400, {"ok": False, "error": "falta transactionId"})
 
     t = tienda.tabla()
-    venta_id = tienda.venta_por_qr(t, pago["codi_qr_id"]) or pey_client.venta_en_metadata(payload)
+    venta_id = (tienda.venta_por_qr(t, pago["codi_qr_id"])
+                or (tienda.venta_por_pn(t, pago["transaction_id"]) if pago["tipo"] == "pn" else None)
+                or pey_client.venta_en_metadata(payload))
     resultado = tienda.registrar_pago_codi(t, venta_id, pago)
     log(msg="webhook pey", id=pago["transaction_id"], type=tipo, venta=venta_id, resultado=resultado)
     # Con firma válida siempre respondemos 200: el resultado queda registrado en DynamoDB.

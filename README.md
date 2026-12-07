@@ -93,7 +93,7 @@ Para que el pedido sugerido funcione desde el primer minuto de la demo, `scripts
 python -m pytest -q
 ```
 
-Son 84 pruebas con AWS simulado (moto) y un servidor falso de Pey, sin llamadas reales. Cubren:
+Son 119 pruebas con AWS simulado (moto) y un servidor falso de Pey, sin llamadas reales. Cubren:
 - firma del webhook, avisos duplicados, pagos con monto distinto, pagos extra y la carrera entre dos pagos casi simultáneos;
 - vencimiento, cancelación y fallas de Pey;
 - validaciones de ventas y compras;
@@ -135,7 +135,7 @@ pip install -r requirements.txt -r requirements-dev.txt
 python -m pytest -q
 ```
 
-Debe terminar con **84 passed**. Si `Activate.ps1` marca un error de permisos, corre una vez `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` y vuelve a intentarlo.
+Debe terminar con **119 passed**. Si `Activate.ps1` marca un error de permisos, corre una vez `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` y vuelve a intentarlo.
 
 ### 2. Nombre de la tienda y titular
 
@@ -197,7 +197,7 @@ Carga el catálogo y 14 días simulados. Puedes correrlo otra vez sin problema: 
 1. Abre **AppUrl** y escribe la clave de la tienda.
 2. Toca **"Prueba CoDi ($0.01)"** y luego **Cobrar con CoDi**.
 3. Escanea el QR con la app de tu banco y paga.
-4. En menos de 2 segundos debe aparecer "✓ $0.01 · pagada con CoDi".
+4. En menos de 2 segundos la pantalla se pone verde con "Pagado $0.01".
 
 Si no cambia, revisa los logs del webhook (el nombre del grupo es la salida **WebhookLogs** de `cdk deploy`):
 

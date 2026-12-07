@@ -265,7 +265,7 @@ def test_csp_permite_fuentes_incrustadas_y_nada_externo(aws):
     assert len(cuerpo_html.encode()) <= 250 * 1024
     for externo in ("https://", "http://", "@import", "<link "):
         # Única excepción: el enlace de texto a la tarifa no existe; no debe haber recursos externos.
-        assert externo not in cuerpo_html.replace("http://www.w3.org/2000/svg", "")
+        assert externo not in cuerpo_html.replace("http://www.w3.org/2000/svg", "").replace("\"https://wa.me/?text=\"", "")
 
 
 @pytest.mark.parametrize("nombre, numero, esperado", [

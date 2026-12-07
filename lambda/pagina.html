@@ -183,7 +183,7 @@ button { font: inherit; color: inherit; }
   background: var(--superficie); border-top: 1px solid var(--linea);
 }
 .riel-marca, .riel-pie { display: none; }
-.pestanas { display: grid; grid-template-columns: repeat(4, 1fr); height: 100%; }
+.pestanas { display: grid; grid-template-columns: repeat(5, 1fr); height: 100%; }
 .pestana {
   position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   border: 0; background: transparent; color: var(--tinta-2); font-size: var(--t-12); font-weight: 700; cursor: pointer; min-height: 44px;
@@ -616,6 +616,23 @@ body.con-barra .principal { padding-bottom: calc(var(--alto-tab) + var(--alto-ba
 @media (min-width: 1024px) { .resumen-cont { max-width: 1120px; } .estrella { padding: var(--e-6); } }
 @media (min-width: 1440px) { .resumen-cont, .surtir-cont, #v-mas > * { margin-left: auto; margin-right: auto; } #v-mas > .vista-cab, #v-mas > .lista-mas, #v-mas > .mas-nota { max-width: 960px; } }
 
+/* ---------- inventario */
+.inv-cont { max-width: 960px; }
+@media (min-width: 1440px) { .inv-cont { margin-left: auto; margin-right: auto; } }
+.inv-fila { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px var(--e-3); align-items: center; padding: var(--e-3) var(--e-4); border-bottom: 1px solid var(--linea); }
+.inv-fila:last-child { border-bottom: 0; }
+.inv-nombre { font-weight: 700; display: flex; align-items: center; gap: var(--e-2); flex-wrap: wrap; }
+.inv-datos { color: var(--tinta-2); font-size: var(--t-14); }
+.inv-datos .bajo { color: var(--rojo); font-weight: 700; }
+.inv-fila .btn { grid-row: 1 / span 2; grid-column: 2; }
+.form-prod { display: grid; gap: var(--e-3); }
+.form-prod .dos { display: grid; grid-template-columns: 1fr 1fr; gap: var(--e-3); }
+.form-prod select.entrada-texto { appearance: auto; }
+.margen-vivo { font-weight: 700; font-size: var(--t-14); min-height: 21px; color: var(--verde); }
+.margen-vivo.mal { color: var(--rojo); }
+.codigo-fila { display: flex; gap: var(--e-2); }
+.codigo-fila input { flex: 1; min-width: 0; }
+
 /* ---------- más */
 .lista-mas { display: grid; max-width: 640px; }
 .mas-fila { display: flex; align-items: center; gap: var(--e-3); padding: var(--e-4); border-bottom: 1px solid var(--linea); text-align: left; }
@@ -768,6 +785,7 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
       <button type="button" class="pestana" data-vista="vender"><svg class="ico" aria-hidden="true"><use href="#i-vender"/></svg><span>Vender</span></button>
       <button type="button" class="pestana" data-vista="surtir"><svg class="ico" aria-hidden="true"><use href="#i-surtir"/></svg><span>Surtir</span></button>
       <button type="button" class="pestana" data-vista="resumen"><svg class="ico" aria-hidden="true"><use href="#i-resumen"/></svg><span>Resumen</span></button>
+      <button type="button" class="pestana" data-vista="inventario"><svg class="ico" aria-hidden="true"><use href="#i-caja"/></svg><span>Inventario</span></button>
       <button type="button" class="pestana" data-vista="mas"><svg class="ico" aria-hidden="true"><use href="#i-mas"/></svg><span>Más</span></button>
     </div>
     <div class="riel-pie">
@@ -844,6 +862,22 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
           </div>
         </div>
         <div id="resumen-cuerpo"></div>
+      </div>
+    </section>
+
+    <section id="v-inventario" class="vista" aria-labelledby="t-inventario" hidden>
+      <div class="inv-cont">
+        <div class="vista-cab">
+          <h1 id="t-inventario">Inventario</h1>
+          <button type="button" class="btn btn-primario" id="inv-agregar"><svg class="ico" aria-hidden="true"><use href="#i-suma"/></svg>Agregar producto</button>
+        </div>
+        <div class="buscador" style="margin-bottom:16px">
+          <svg class="ico" aria-hidden="true"><use href="#i-buscar"/></svg>
+          <label for="inv-busca" class="sr">Buscar en el inventario</label>
+          <input id="inv-busca" class="entrada-texto" type="search" placeholder="Buscar por nombre o código" autocomplete="off">
+        </div>
+        <div id="inv-lista" class="tarjeta"></div>
+        <p class="nota" style="margin-top:12px">Aquí das de alta productos nuevos, cambias precios y corriges existencias cuando cuentas lo que hay en el anaquel.</p>
       </div>
     </section>
 
@@ -1149,7 +1183,7 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
     $("mas-titular").textContent = TITULAR ? "En el banco tus clientes ven: " + TITULAR : "Cobros CoDi con Pey";
     pintarFormulas($("mas-formulas"));
     var inicial = (location.hash || "").slice(1);
-    irA(["vender", "surtir", "resumen", "mas"].indexOf(inicial) >= 0 ? inicial : "vender", { sinCarga: !!datos });
+    irA(["vender", "surtir", "resumen", "inventario", "mas"].indexOf(inicial) >= 0 ? inicial : "vender", { sinCarga: !!datos });
     if (datos) recibirCatalogo(datos);
   }
   document.querySelectorAll("[data-vista]").forEach(function (b) {
@@ -1157,12 +1191,12 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
   });
   window.addEventListener("hashchange", function () {
     var v = (location.hash || "").slice(1);
-    if (clave && v !== vista && ["vender", "surtir", "resumen", "mas"].indexOf(v) >= 0 && !pila.length) irA(v);
+    if (clave && v !== vista && ["vender", "surtir", "resumen", "inventario", "mas"].indexOf(v) >= 0 && !pila.length) irA(v);
   });
   function irA(v, op) {
     op = op || {};
     vista = v;
-    ["vender", "surtir", "resumen", "mas"].forEach(function (n) { $("v-" + n).hidden = n !== v; });
+    ["vender", "surtir", "resumen", "inventario", "mas"].forEach(function (n) { $("v-" + n).hidden = n !== v; });
     document.querySelectorAll("[data-vista]").forEach(function (b) {
       if (b.getAttribute("data-vista") === v) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
     });
@@ -1173,6 +1207,7 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
     if (v === "vender" && !op.sinCarga) cargarCatalogo();
     if (v === "surtir") cargarSurtir();
     if (v === "resumen") cargarResumen();
+    if (v === "inventario") cargarInventario();
     if (op.foco) { var t = $("t-" + v); if (t) { t.setAttribute("tabindex", "-1"); t.focus({ preventScroll: true }); } }
   }
 
@@ -2317,6 +2352,116 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
   }
 
 
+
+  // ---------------------------------------------------------------- inventario: alta y edición de productos
+  function cargarInventario() {
+    if (!catalogo.length) { vaciar($("inv-lista")).appendChild(h("div", { clase: "esqueleto", style: "height:220px", "aria-hidden": "true" })); }
+    api("GET", "api/productos").then(function (d) { recibirCatalogo(d); pintarInventario(); }).catch(function (e) {
+      vaciar($("inv-lista")).appendChild(estadoError(e.message, cargarInventario));
+    });
+  }
+  function margenTexto(precio, costo) {
+    if (!(precio > 0) || !(costo >= 0)) return { txt: "", mal: false };
+    var g = precio - costo;
+    if (g <= 0) return { txt: "El precio no cubre el costo: pierdes " + dinero(-g) + " por pieza.", mal: true };
+    return { txt: "Ganas " + dinero(g) + " por pieza (" + pct(g / precio * 100) + " del precio).", mal: false };
+  }
+  function pintarInventario() {
+    var cont = vaciar($("inv-lista")), q = normal($("inv-busca").value.trim());
+    var lista = catalogo.filter(function (p) { return !q || normal(p.nombre).indexOf(q) >= 0 || (p.codigo && p.codigo.indexOf(q) >= 0); })
+      .slice().sort(function (a, b) { return (a.prueba ? 1 : 0) - (b.prueba ? 1 : 0) || a.nombre.localeCompare(b.nombre, "es"); });
+    if (!lista.length) { cont.appendChild(h("div", { clase: "vacio" }, icono("caja"), h("p", { texto: q ? "No hay productos con ese nombre o código." : "Aún no hay productos. Toca «Agregar producto»." }))); return; }
+    lista.forEach(function (p) {
+      var m = margenTexto(p.precio, p.costo);
+      cont.appendChild(h("div", { clase: "inv-fila" },
+        h("span", { clase: "inv-nombre" }, h("span", { texto: p.nombre }), h("span", { clase: "etiqueta etiqueta-sim", texto: p.prueba ? "Prueba" : p.categoria })),
+        h("span", { clase: "inv-datos" },
+          h("span", { clase: p.existencia <= 0 ? "bajo" : null, texto: "Quedan " + p.existencia }),
+          " · Precio " + dinero(p.precio) + " · Costo " + dinero(p.costo) + (m.mal ? " · ¡pierdes!" : "") + " · " + (p.codigo ? "Código " + p.codigo : "Sin código")),
+        h("button", { type: "button", clase: "btn btn-secundario btn-chico", "aria-label": "Editar " + p.nombre, onclick: function () { formProducto(p, null); } }, icono("editar"), "Editar")));
+    });
+  }
+  $("inv-busca").addEventListener("input", pintarInventario);
+  $("inv-agregar").addEventListener("click", function () { formProducto(null, null); });
+
+  // p = producto a editar (o null para alta). inicial = datos sugeridos (p. ej. {codigo}). alGuardar(producto).
+  function formProducto(p, inicial, alGuardar) {
+    inicial = inicial || {};
+    var nuevo = !p;
+    var obj = abrirCapa({ etiqueta: "t-prod", amplia: true });
+    obj.caja.appendChild(cabHoja("t-prod", nuevo ? "Producto nuevo" : "Editar producto", obj));
+    var proveedores = {};
+    catalogo.forEach(function (x) { if (x.proveedor && !x.prueba) proveedores[x.proveedor] = true; });
+    function campo(id, etq, input, ayuda) {
+      input.id = id;
+      return h("div", { clase: "campo" }, h("label", { "for": id, texto: etq }), input, ayuda ? h("p", { clase: "ayuda", texto: ayuda }) : null);
+    }
+    function num(valor, decimal) {
+      return h("input", { clase: "entrada-texto", type: "text", inputmode: decimal ? "decimal" : "numeric", autocomplete: "off",
+        value: valor === undefined || valor === null ? "" : (decimal ? Number(valor).toFixed(2) : String(valor)) });
+    }
+    var nombre = h("input", { clase: "entrada-texto", type: "text", maxlength: "60", autocomplete: "off", value: p ? p.nombre : (inicial.nombre || "") });
+    var cat = h("select", { clase: "entrada-texto" });
+    CATS.forEach(function (c) { var o = h("option", { value: c, texto: c }); if ((p ? p.categoria : "Abarrotes") === c) o.selected = true; cat.appendChild(o); });
+    var precio = num(p ? p.precio : null, true), costo = num(p ? p.costo : null, true);
+    var exist = num(p ? p.existencia : 0, false);
+    var codigo = h("input", { clase: "entrada-texto", type: "text", inputmode: "numeric", autocomplete: "off", value: p ? (p.codigo || "") : (inicial.codigo || "") });
+    var dl = h("datalist", { id: "lista-proveedores" });
+    Object.keys(proveedores).sort().forEach(function (x) { dl.appendChild(h("option", { value: x })); });
+    var prov = h("input", { clase: "entrada-texto", type: "text", maxlength: "60", list: "lista-proveedores", autocomplete: "off", value: p ? (p.proveedor || "") : "" });
+    var upc = num(p ? p.unidades_por_caja : 1, false), dias = num(p ? p.dias_entre_visitas : 7, false);
+    var margen = h("p", { clase: "margen-vivo", "aria-live": "polite" });
+    var err = h("div", { role: "alert" });
+    function leerNum(inp) { var t = String(inp.value).trim().replace(",", "."); return t === "" ? null : Number(t); }
+    function pintarMargen() { var m = margenTexto(leerNum(precio), leerNum(costo)); margen.textContent = m.txt; margen.classList.toggle("mal", m.mal); }
+    precio.addEventListener("input", pintarMargen); costo.addEventListener("input", pintarMargen);
+    var filaCodigo = h("div", { clase: "codigo-fila" }, codigo);
+    if (hayCamara) filaCodigo.appendChild(h("button", { type: "button", clase: "btn btn-secundario btn-solo-ico", "aria-label": "Escanear el código con la cámara", onclick: function () {
+      var cam = cajaCamara(), ctl = null;
+      var c2 = abrirCapa({ etiqueta: "t-cam2", alCerrar: function () { if (ctl) ctl.detener(); } });
+      c2.caja.appendChild(cabHoja("t-cam2", "Escanear código", c2));
+      c2.caja.appendChild(cam.el);
+      ctl = abrirCamara(cam.video, cam.aviso, function (c) { codigo.value = c; c2.cerrar(); });
+    } }, icono("camara")));
+    var guardarBtn = h("button", { type: "button", clase: "btn btn-primario btn-lg btn-bloque" }, icono("check"), nuevo ? "Dar de alta" : "Guardar cambios");
+    guardarBtn.addEventListener("click", function () {
+      vaciar(err);
+      var datos = { nombre: nombre.value, categoria: cat.value, precio: leerNum(precio), costo: leerNum(costo),
+        existencia: leerNum(exist), codigo: codigo.value.trim(), proveedor: prov.value.trim() || "Sin proveedor",
+        unidades_por_caja: leerNum(upc), dias_entre_visitas: leerNum(dias) };
+      if (!datos.nombre.trim()) { err.appendChild(h("div", { clase: "aviso aviso-rojo" }, icono("alerta"), h("span", { texto: "Escribe el nombre del producto." }))); nombre.focus(); return; }
+      if (datos.precio === null || isNaN(datos.precio)) { err.appendChild(h("div", { clase: "aviso aviso-rojo" }, icono("alerta"), h("span", { texto: "Escribe el precio de venta." }))); precio.focus(); return; }
+      if (datos.costo === null || isNaN(datos.costo)) { err.appendChild(h("div", { clase: "aviso aviso-rojo" }, icono("alerta"), h("span", { texto: "Escribe cuánto te cuesta." }))); costo.focus(); return; }
+      ["existencia", "unidades_por_caja", "dias_entre_visitas"].forEach(function (k) { if (datos[k] === null) delete datos[k]; });
+      guardarBtn.setAttribute("aria-busy", "true");
+      api("POST", nuevo ? "api/productos" : "api/productos/" + encodeURIComponent(p.id), datos).then(function (np) {
+        var i = -1;
+        catalogo.forEach(function (x, k) { if (x.id === np.id) i = k; });
+        if (i >= 0) catalogo[i] = Object.assign(catalogo[i], np); else catalogo.push(np);
+        obj.cerrar();
+        pintarFiltros(); pintarRejilla(); pintarCuenta();
+        if (vista === "inventario") pintarInventario();
+        toast(nuevo ? "Dado de alta: " + np.nombre + "." : "Guardado: " + np.nombre + ".", { icono: "check" });
+        if (alGuardar) alGuardar(np);
+      }).catch(function (e) {
+        guardarBtn.removeAttribute("aria-busy");
+        err.appendChild(h("div", { clase: "aviso aviso-rojo" }, icono("alerta"), h("span", { texto: e.message })));
+      });
+    });
+    obj.caja.appendChild(h("div", { clase: "form-prod" },
+      campo("pf-nombre", "Nombre", nombre),
+      h("div", { clase: "dos" }, campo("pf-precio", "Precio de venta ($)", precio), campo("pf-costo", "Lo que te cuesta ($)", costo)),
+      margen,
+      h("div", { clase: "dos" }, campo("pf-cat", "Categoría", cat), campo("pf-exist", "Existencias", exist, nuevo ? "Cuántas hay hoy." : "Corrígelo si contaste otra cosa.")),
+      campo("pf-codigo", "Código de barras", filaCodigo, "Opcional. Escanéalo o escribe los números de abajo de las barras."),
+      h("div", { clase: "dos" }, campo("pf-prov", "Proveedor", prov), campo("pf-upc", "Piezas por caja", upc)),
+      campo("pf-dias", "Cada cuántos días viene el repartidor", dias),
+      dl, err));
+    filaCodigo.removeAttribute("id"); codigo.id = "pf-codigo";
+    obj.caja.appendChild(h("div", { clase: "hoja-pie" }, guardarBtn));
+    pintarMargen();
+    enfocar(nuevo && inicial.codigo ? nombre : (nuevo ? nombre : precio));
+  }
   // ---------------------------------------------------------------- escáner: cámara del celular, conexión con la computadora y códigos nuevos
   var FORMATOS = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39"];
   var hayCamara = "BarcodeDetector" in window && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
@@ -2389,6 +2534,12 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
         });
     }
     busca.addEventListener("input", pintar);
+    obj.caja.appendChild(h("button", { type: "button", clase: "btn btn-primario btn-lg btn-bloque", style: "margin-top:12px", onclick: function () {
+      var sig = obj.alCerrar; obj.alCerrar = null; obj.cerrar();
+      formProducto(null, { codigo: item.codigo }, function (np) { if (item.alListo) item.alListo(np); });
+      var esperar = setInterval(function () { if (!pila.length || !document.getElementById("t-prod")) { clearInterval(esperar); if (sig) sig(); } }, 400);
+    } }, icono("suma"), "Es un producto nuevo: darlo de alta"));
+    obj.caja.appendChild(h("p", { clase: "nota", style: "margin-top:12px", texto: "O elige el producto si ya está en tu catálogo:" }));
     obj.caja.appendChild(busca); obj.caja.appendChild(err); obj.caja.appendChild(lista);
     obj.caja.appendChild(h("div", { clase: "hoja-pie" }, h("button", { type: "button", clase: "btn btn-fantasma btn-bloque", texto: "No es de la tienda", onclick: function () { obj.cerrar(); } })));
     pintar();

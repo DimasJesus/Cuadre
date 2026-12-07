@@ -2176,13 +2176,16 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
             h("button", { type: "button", clase: "btn btn-secundario btn-chico", onclick: function () { cambiarModo("recibir", prov); } }, icono("caja"), "Llegó el repartidor"))));
       lista.forEach(function (p) {
         var n = nivel(p);
-        var calc = "Vendes unas " + unidades(p, p.demanda_diaria) + " al día (promedio de " + (p.dias_historial || 0) + " días). Hoy quedan " + p.existencia +
+        var patrones = (p.ajustes || []).map(function (a) {
+          return (a.tipo === "quincena" ? "En quincena" : "Los " + a.dia) + " vendes " + Math.abs(a.pct) + " % " + (a.pct > 0 ? "más" : "menos") + ". ";
+        }).join("");
+        var calc = "Vendes unas " + unidades(p, p.demanda_diaria) + " en un día normal (promedio de " + (p.dias_historial || 0) + " días). " + patrones + (patrones ? "El pedido ya lo toma en cuenta. " : "") + "Hoy quedan " + p.existencia +
           "; cuando llegue el repartidor quedarán unas " + p.quedaran_en_visita + ". Se pide para cubrir " + p.dias_entre_visitas +
           " días hasta su siguiente visita más " + plan.colchon_dias + " de colchón, en cajas completas de " + p.unidades_por_caja + ".";
         tarjeta.appendChild(h("div", { clase: "pedido " + n },
           h("div", { clase: "pedido-cab" }, h("span", { clase: "pedido-nombre", texto: p.nombre }), h("span", { clase: "etiqueta etiqueta-" + n, texto: NIVEL_TXT[n] })),
           h("p", { clase: "pedido-accion", texto: textoPedido(p) }),
-          h("p", { clase: "pedido-frase", texto: frase(p, hoy) }),
+          h("p", { clase: "pedido-frase", texto: frase(p, hoy) + (p.quincena_cerca && p.cajas_sugeridas ? " Viene quincena: el pedido ya la cubre." : "") }),
           p.dias_historial ? h("details", { clase: "detalle" }, h("summary", null, "Cómo lo calculé", icono("abajo")), h("p", { texto: calc })) : null));
       });
       cont.appendChild(tarjeta);

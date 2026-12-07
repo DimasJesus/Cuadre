@@ -1,4 +1,4 @@
-"""Carga el catálogo de ejemplo y 14 días de historial SIMULADO en la tabla de Cuadre.
+"""Carga el catálogo de ejemplo y 6 semanas de historial SIMULADO en la tabla de Cuadre.
 
 Uso (PowerShell, con el entorno activado y credenciales de AWS):
     python scripts/sembrar_datos.py                 # catálogo (si no existe) + historial simulado
@@ -48,13 +48,21 @@ def poisson(rng: random.Random, media: float) -> int:
         k += 1
 
 
-def historial(catalogo: list[dict], hoy: date, dias: int = 14, semilla: int = 2026) -> dict:
-    """Genera unidades por producto y día + totales diarios (todo simulado)."""
+FACTOR_DIA = [0.95, 0.9, 0.95, 1.0, 1.15, 1.35, 1.2]   # lunes..domingo (simulado)
+FACTOR_QUINCENA = 1.25                                 # días 15-17 y fin de mes-2 (simulado)
+
+
+def historial(catalogo: list[dict], hoy: date, dias: int = 42, semilla: int = 2026) -> dict:
+    """Genera unidades por producto y día + totales diarios (todo simulado).
+
+    La demanda simulada sube en fin de semana y en quincena, para que el pronóstico tenga
+    patrones que encontrar; los factores son supuestos, no datos de una tienda real."""
+    import pronostico
     rng = random.Random(semilla)
     ud, totales = {}, {}
     for k in range(dias, 0, -1):
         d = hoy - timedelta(days=k)
-        factor = 1.3 if d.weekday() >= 5 else 1.0  # fin de semana vende más
+        factor = FACTOR_DIA[d.weekday()] * (FACTOR_QUINCENA if pronostico.es_quincena(d) else 1.0)
         ingresos = costo = Decimal("0")
         piezas = 0
         for p in catalogo:

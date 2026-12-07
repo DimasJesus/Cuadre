@@ -1199,23 +1199,19 @@ def _unidades_por_dia(t, pid: str, desde: str, hasta: str) -> dict[str, int]:
     return {i["sk"]: int(i.get("unidades", 0)) for i in r.get("Items", [])}
 
 
-def demanda_diaria(t, pid: str, hoy: str) -> tuple[Decimal, int]:
-    """Promedio de unidades por día en los últimos días COMPLETOS (sin contar hoy).
-
-    Se divide entre los días transcurridos desde el primer registro dentro de la ventana
-    (máximo VENTANA_DIAS), para no subestimar en una tienda que apenas empezó.
-    Los días sin ventas dentro de ese periodo cuentan como cero.
-    Regresa (promedio, días usados). Sin historial: (0, 0).
-    """
+def modelo_demanda(t, pid: str, hoy: str):
+    """Pronóstico del producto (ver pronostico.py): promedio reciente con día de la semana y quincena."""
+    import pronostico
     h = date.fromisoformat(hoy)
-    ayer = h - timedelta(days=1)
-    inicio = h - timedelta(days=ventana_dias())
-    datos = _unidades_por_dia(t, pid, inicio.isoformat(), ayer.isoformat())
-    if not datos:
-        return Decimal("0"), 0
-    primero = date.fromisoformat(min(datos))
-    dias = (ayer - primero).days + 1
-    return Decimal(sum(datos.values())) / dias, dias
+    datos = _unidades_por_dia(t, pid, (h - timedelta(days=pronostico.LARGO)).isoformat(),
+                              (h - timedelta(days=1)).isoformat())
+    return pronostico.ajustar(datos, h, ventana_dias())
+
+
+def demanda_diaria(t, pid: str, hoy: str) -> tuple[Decimal, int]:
+    """Venta diaria base (sin efecto de semana ni quincena) y días usados. Sin historial: (0, 0)."""
+    m = modelo_demanda(t, pid, hoy)
+    return Decimal(str(round(m.base, 4))), m.dias_usados
 
 
 def plan_resurtido(t, hoy: str | None = None) -> dict:
@@ -1234,7 +1230,8 @@ def plan_resurtido(t, hoy: str | None = None) -> dict:
     for p in productos(t):
         if p.get("prueba") or p.get("servicio"):
             continue
-        d, dias_usados = demanda_diaria(t, p["sk"], hoy)
+        m = modelo_demanda(t, p["sk"], hoy)
+        d, dias_usados = Decimal(str(round(m.base, 4))), m.dias_usados
         r = int(p.get("dias_entre_visitas", 7))
         existencia = int(p.get("existencia", 0))
         if p.get("ultima_visita"):
@@ -1243,12 +1240,20 @@ def plan_resurtido(t, hoy: str | None = None) -> dict:
         else:
             dias_hasta = r
         upc = max(1, int(p.get("unidades_por_caja", 1)))
-        proyectada = max(Decimal("0"), Decimal(existencia) - d * dias_hasta)
-        objetivo = d * (r + colchon)
+        llegada = h + timedelta(days=dias_hasta)
+        # Lo que se venderá de hoy a la visita, y de la visita a la siguiente + colchón,
+        # sumando el pronóstico de cada día (sábados y quincenas pesan más si así vende el negocio).
+        antes = Decimal(str(round(m.suma(h, dias_hasta), 4)))
+        proyectada = max(Decimal("0"), Decimal(existencia) - antes)
+        objetivo = Decimal(str(round(m.suma(llegada, r + colchon), 4)))
         faltan = max(Decimal("0"), objetivo - proyectada)
         cajas = math.ceil(faltan / upc) if faltan > 0 else 0
-        cobertura = (Decimal(existencia) / d) if d > 0 else None
-        riesgo = d > 0 and existencia < d * (dias_hasta + colchon)
+        alc = m.alcanza(existencia, h)
+        cobertura = Decimal(str(round(alc, 4))) if alc is not None else None
+        riesgo = d > 0 and Decimal(existencia) < Decimal(str(round(m.suma(h, dias_hasta + colchon), 4)))
+        import pronostico
+        quincena_cerca = m.f_quincena >= 1 + pronostico.NOTABLE and any(
+            pronostico.es_quincena(llegada + timedelta(days=i)) for i in range(r + colchon))
         lista.append(_a_json({
             "id": p["sk"], "nombre": p["nombre"], "proveedor": p.get("proveedor"),
             "existencia": existencia, "demanda_diaria": d.quantize(Decimal("0.1")),
@@ -1259,6 +1264,7 @@ def plan_resurtido(t, hoy: str | None = None) -> dict:
             "unidades_por_caja": upc, "cajas_sugeridas": cajas,
             "unidades_sugeridas": cajas * upc, "costo": p["costo"],
             "costo_estimado": dinero(Decimal(p["costo"]) * cajas * upc), "riesgo": riesgo,
+            "ajustes": m.ajustes(), "quincena_cerca": quincena_cerca,
         }))
     lista.sort(key=lambda x: (not x["riesgo"], x["proveedor"] or "", x["nombre"]))
     return {"fecha": hoy, "colchon_dias": colchon, "ventana_dias": ventana_dias(), "productos": lista,

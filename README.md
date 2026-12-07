@@ -74,19 +74,24 @@ El 3.99 % es una tarifa **de referencia** (la del caso real del tendero) y se ca
 **Pedido sugerido** (revisión periódica con nivel objetivo, el modelo clásico de inventarios cuando el proveedor pasa cada R días):
 
 ```
-d        = venta diaria promedio (últimos 14 días completos; los días sin venta cuentan como 0;
-           si la tienda tiene menos historia, se divide entre los días que sí tiene)
-quedará  = max(0, existencia − d × días hasta la próxima visita)   lo que habrá cuando llegue
-objetivo = d × (R + colchón)            R = días entre visitas del repartidor, colchón = 2 días
-pedido   = objetivo − quedará, redondeado hacia arriba a cajas completas
-riesgo   = existencia < d × (días hasta la próxima visita + colchón)
+venta(día) = base × f_semana[día] × f_quincena(día)        (lambda/pronostico.py)
+base       = promedio de los últimos 14 días completos, ya sin el efecto de semana y quincena
+             (los días sin venta cuentan como 0; si la tienda tiene menos historia, se usa la que hay)
+f_semana   = cuánto se vende ese día de la semana respecto al promedio (8 semanas de historial)
+f_quincena = cuánto más se vende el 15 y fin de mes y los 2 días siguientes
+quedará    = max(0, existencia − Σ venta(día) de hoy a la próxima visita)
+objetivo   = Σ venta(día) de la visita a la siguiente + colchón (R = días entre visitas, colchón = 2)
+pedido     = objetivo − quedará, redondeado hacia arriba a cajas completas
+riesgo     = existencia < Σ venta(día) de hoy a la próxima visita + colchón
 ```
+
+Los factores se "encogen" hacia 1 con pocos datos (3 pseudo-observaciones) y con menos de 3 semanas de historial no se usan: es el promedio simple. Si un patrón es de ±15 % o más, la app se lo cuenta al tendero ("Los sábados vendes 35 % más", "Viene quincena: el pedido ya la cubre").
 
 **Resumen:** ganancia del día = ventas − costo de lo vendido. Las compras a proveedores son dinero que salió de la caja (flujo de efectivo) y no cambian la ganancia del día.
 
 ## Datos simulados
 
-Para que el pedido sugerido funcione desde el primer minuto de la demo, `scripts/sembrar_datos.py` carga un catálogo de ejemplo y **14 días de ventas simuladas**. Todo lo simulado queda marcado (`simulado = true`) y la app lo muestra así: en el resumen aparece la etiqueta "Datos simulados" y en la gráfica los días simulados salen con barras rayadas. Los precios del catálogo son de ejemplo, salvo el de la Coca-Cola 600 ml, que viene del caso real. Las ventas que se hagan en la demo son reales.
+Para que el pedido sugerido funcione desde el primer minuto de la demo, `scripts/sembrar_datos.py` carga un catálogo de ejemplo y **6 semanas de ventas simuladas** (con más venta en fin de semana y en quincena, como supuesto, para que el pronóstico tenga patrones que encontrar). Todo lo simulado queda marcado (`simulado = true`) y la app lo muestra así: en el resumen aparece la etiqueta "Datos simulados" y en la gráfica los días simulados salen con barras rayadas. Los precios del catálogo son de ejemplo, salvo el de la Coca-Cola 600 ml, que viene del caso real. Las ventas que se hagan en la demo son reales.
 
 ## Pruebas
 
@@ -191,7 +196,7 @@ Escribe `y` cuando pregunte. Al final copia las salidas: **AppUrl** (la app del 
 python scripts\sembrar_datos.py
 ```
 
-Carga el catálogo y 14 días simulados. Puedes correrlo otra vez sin problema: no sobrescribe días con ventas reales.
+Carga el catálogo y 6 semanas simuladas. Puedes correrlo otra vez sin problema: no sobrescribe días con ventas reales.
 
 ### 8. Prueba real con $0.01
 

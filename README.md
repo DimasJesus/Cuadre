@@ -89,6 +89,18 @@ Los factores se "encogen" hacia 1 con pocos datos (3 pseudo-observaciones) y con
 
 **Resumen:** ganancia del día = ventas − costo de lo vendido. Las compras a proveedores son dinero que salió de la caja (flujo de efectivo) y no cambian la ganancia del día.
 
+## Simulación de surtido (no son datos de una tienda real)
+
+`python scripts/simular_surtido.py` compara tres formas de pedir con la **misma demanda simulada**: 30 corridas de 90 días con los 13 productos del catálogo de ejemplo, venta aleatoria (Poisson) con más venta en fin de semana y quincena (supuestos), y venta perdida cuando no hay existencia. Todas empiezan con el anaquel bien surtido.
+
+| Forma de pedir | Piezas perdidas | Ganancia perdida | Días-producto sin existencia | Inventario promedio (a costo) |
+|---|---|---|---|---|
+| Reponer lo vendido ("a ojo") | 251 | $1,228 | 66 | $5,791 |
+| Cuadre, promedio simple | 19 | $101 | 7 | $7,373 |
+| Cuadre, semana y quincena | 19 | $103 | 7 | $7,327 |
+
+Lectura honesta: en esta simulación Cuadre deja **89 % menos días sin producto** y recupera unos **$1,124 de ganancia en 90 días**, a cambio de tener **27 % más inventario** (unos $1,500 a costo). El modelo con semana y quincena empata al promedio simple en faltantes; su ventaja aquí es pequeña (un poco menos de inventario) y, sobre todo, que explica el porqué ("En quincena vendes 28 % más"). Son supuestos, no mediciones: el resultado depende de la demanda y los repartidores que se simulan.
+
 ## Datos simulados
 
 Para que el pedido sugerido funcione desde el primer minuto de la demo, `scripts/sembrar_datos.py` carga un catálogo de ejemplo y **6 semanas de ventas simuladas** (con más venta en fin de semana y en quincena, como supuesto, para que el pronóstico tenga patrones que encontrar). Todo lo simulado queda marcado (`simulado = true`) y la app lo muestra así: en el resumen aparece la etiqueta "Datos simulados" y en la gráfica los días simulados salen con barras rayadas. Los precios del catálogo son de ejemplo, salvo el de la Coca-Cola 600 ml, que viene del caso real. Las ventas que se hagan en la demo son reales.

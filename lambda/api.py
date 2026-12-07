@@ -21,6 +21,11 @@ Celular como escáner de la computadora:
   POST /api/escaner/{sesion}             {codigo} lectura del celular · {hola:true} sigue conectado · {cerrar:true}
   POST /api/productos/{id}/codigo        {codigo} guarda el código de barras de un producto
 
+Inventario:
+  POST /api/productos                    alta de producto {nombre, precio, costo, existencia?, categoria?,
+                                         codigo?, proveedor?, unidades_por_caja?, dias_entre_visitas?}
+  POST /api/productos/{id}               editar los mismos campos (solo los que se manden)
+
 Todas las rutas /api/* exigen el encabezado X-Cuadre-Clave (parámetro SSM clave-tienda).
 """
 import hmac
@@ -215,6 +220,13 @@ def handler(event, context):
                     tienda.marcar_conectado(t, sesion)
                     return json_resp(200, {"ok": True})
                 return json_resp(201, tienda.registrar_lectura(t, sesion, datos.get("codigo")))
+        if recurso == "/api/productos" and metodo == "POST":
+            return json_resp(201, tienda.crear_producto(t, _json_body(event)))
+        if recurso == "/api/productos/{id}" and metodo == "POST":
+            pid = params.get("id", "")
+            if not _PROD_ID.match(pid):
+                return json_resp(404, {"error": "Producto no encontrado."})
+            return json_resp(200, tienda.editar_producto(t, pid, _json_body(event)))
         if recurso == "/api/productos/{id}/codigo" and metodo == "POST":
             pid = params.get("id", "")
             if not _PROD_ID.match(pid):

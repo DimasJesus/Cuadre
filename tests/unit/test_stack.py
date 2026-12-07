@@ -78,3 +78,9 @@ def test_cobro_al_celular_tiene_ruta_limite_y_vigencia(plantilla):
 def test_rutas_del_escaner(plantilla):
     partes = {r["Properties"]["PathPart"] for r in plantilla.find_resources("AWS::ApiGateway::Resource").values()}
     assert {"escaner", "vincular", "{sesion}", "codigo"} <= partes
+
+
+def test_rutas_del_inventario(plantilla):
+    metodos = {(m["Properties"]["HttpMethod"], m["Properties"]["ResourceId"].get("Ref", "raiz") if isinstance(m["Properties"]["ResourceId"], dict) else "raiz")
+               for m in plantilla.find_resources("AWS::ApiGateway::Method").values()}
+    assert sum(1 for m, _ in metodos if m == "POST") >= 10

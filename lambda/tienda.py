@@ -198,6 +198,7 @@ def vista_producto(p: dict, estado: dict | None = None) -> dict:
         "id": p["sk"], "nombre": p["nombre"], "precio": p["precio"], "costo": p["costo"],
         "existencia": p.get("existencia", 0), "codigo": p.get("codigo"),
         "proveedor": p.get("proveedor"), "unidades_por_caja": p.get("unidades_por_caja", 1),
+        "dias_entre_visitas": p.get("dias_entre_visitas", 7),
         "prueba": bool(p.get("prueba", False)), "categoria": categoria_de(p),
     }
     if estado is not None:
@@ -700,6 +701,131 @@ def _pago_extra(t, put_pago: dict, venta: dict) -> str:
             return "duplicado"
         raise
     return "pago_extra"
+
+
+# ---------------------------------------------------------------- inventario (alta y edición de productos)
+
+def _texto(datos: dict, campo: str, etiqueta: str, largo: int, obligatorio: bool) -> str | None:
+    v = datos.get(campo)
+    if v is None and not obligatorio:
+        return None
+    if not isinstance(v, str) or not v.strip():
+        raise ErrorVenta(f"Escribe {etiqueta}.")
+    v = " ".join(v.split())
+    if len(v) > largo:
+        raise ErrorVenta(f"{etiqueta[0].upper() + etiqueta[1:]}: máximo {largo} caracteres.")
+    return v
+
+
+def _monto(datos: dict, campo: str, etiqueta: str, minimo_excluido: bool, obligatorio: bool):
+    v = datos.get(campo)
+    if v is None and not obligatorio:
+        return None
+    if isinstance(v, bool) or not isinstance(v, (int, float, str)):
+        raise ErrorVenta(f"Revisa {etiqueta}.")
+    try:
+        d = dinero(v)
+    except Exception:
+        raise ErrorVenta(f"Revisa {etiqueta}.") from None
+    if not d.is_finite() or d >= Decimal("100000") or d < 0 or (minimo_excluido and d == 0):
+        raise ErrorVenta(f"Revisa {etiqueta}: " + ("debe ser mayor a $0." if minimo_excluido else "no puede ser negativo."))
+    return d
+
+
+def _entero(datos: dict, campo: str, etiqueta: str, minimo: int, maximo: int, obligatorio: bool):
+    v = datos.get(campo)
+    if v is None and not obligatorio:
+        return None
+    if isinstance(v, str) and v.strip().isdigit():
+        v = int(v.strip())
+    if isinstance(v, bool) or not isinstance(v, int) or not minimo <= v <= maximo:
+        raise ErrorVenta(f"{etiqueta[0].upper() + etiqueta[1:]}: un número entero de {minimo} a {maximo:,}.")
+    return v
+
+
+def _campos_producto(t, datos, nuevo: bool, producto_id: str | None = None) -> dict:
+    if not isinstance(datos, dict):
+        raise ErrorVenta("Solicitud inválida.")
+    c = {
+        "nombre": _texto(datos, "nombre", "el nombre del producto", 60, nuevo),
+        "precio": _monto(datos, "precio", "el precio de venta", True, nuevo),
+        "costo": _monto(datos, "costo", "el costo", False, nuevo),
+        "existencia": _entero(datos, "existencia", "existencias", 0, 100000, False),
+        "proveedor": _texto(datos, "proveedor", "el proveedor", 60, False),
+        "unidades_por_caja": _entero(datos, "unidades_por_caja", "piezas por caja", 1, 1000, False),
+        "dias_entre_visitas": _entero(datos, "dias_entre_visitas", "días entre visitas", 1, 60, False),
+    }
+    if datos.get("categoria") is not None:
+        if datos["categoria"] not in CATEGORIAS:
+            raise ErrorVenta("Elige una categoría de la lista.")
+        c["categoria"] = datos["categoria"]
+    if datos.get("codigo") not in (None, ""):
+        c["codigo"] = codigo_barras(datos["codigo"])
+        otro = producto_por_codigo(t, c["codigo"])
+        if otro and otro["sk"] != producto_id:
+            raise ErrorVenta(f"Ese código ya es de {otro['nombre']}.")
+    elif datos.get("codigo") == "":
+        c["codigo"] = ""
+    nombre = c.get("nombre")
+    if nombre:
+        for p in productos(t):
+            if p["sk"] != producto_id and " ".join(p["nombre"].split()).lower() == nombre.lower():
+                raise ErrorVenta(f"Ya existe un producto llamado {p['nombre']}.")
+    return {k: v for k, v in c.items() if v is not None}
+
+
+def _id_para(nombre: str) -> str:
+    import secrets
+    import unicodedata
+    base = unicodedata.normalize("NFD", nombre.lower())
+    base = "".join(ch for ch in base if unicodedata.category(ch) != "Mn")
+    base = _re.sub(r"[^a-z0-9]+", "-", base).strip("-")[:40] or "producto"
+    return f"{base}-{secrets.token_hex(2)}"
+
+
+def crear_producto(t, datos) -> dict:
+    """Alta de un producto desde la app (p. ej. al escanear un código que no existía)."""
+    c = _campos_producto(t, datos, nuevo=True)
+    pid = _id_para(c["nombre"])
+    item = {"pk": "PROD", "sk": pid, "nombre": c["nombre"], "precio": c["precio"], "costo": c["costo"],
+            "existencia": c.get("existencia", 0), "proveedor": c.get("proveedor") or "Sin proveedor",
+            "unidades_por_caja": c.get("unidades_por_caja", 1), "dias_entre_visitas": c.get("dias_entre_visitas", 7),
+            "orden": 500, "prueba": False, "categoria": c.get("categoria") or categoria_de({"nombre": c["nombre"]}),
+            "ultima_visita": fecha_local()}
+    if c.get("codigo"):
+        item["codigo"] = c["codigo"]
+    t.put_item(Item=item, ConditionExpression="attribute_not_exists(pk)")
+    return vista_producto(item)
+
+
+def editar_producto(t, producto_id: str, datos) -> dict:
+    """Cambia los datos de un producto. Las existencias se fijan al número que cuenta el tendero."""
+    from botocore.exceptions import ClientError
+    c = _campos_producto(t, datos, nuevo=False, producto_id=producto_id)
+    if not c:
+        raise ErrorVenta("No hay cambios que guardar.")
+    sets, quitar, valores, nombres = [], [], {}, {}
+    for i, (k, v) in enumerate(c.items()):
+        if k == "codigo" and v == "":
+            quitar.append("codigo")
+            continue
+        nombres[f"#c{i}"] = k
+        valores[f":v{i}"] = v
+        sets.append(f"#c{i} = :v{i}")
+    expr = ("SET " + ", ".join(sets) if sets else "") + (" REMOVE " + ", ".join(quitar) if quitar else "")
+    kw = {"Key": {"pk": "PROD", "sk": producto_id}, "UpdateExpression": expr.strip(),
+          "ConditionExpression": "attribute_exists(pk)", "ReturnValues": "ALL_NEW"}
+    if nombres:
+        kw["ExpressionAttributeNames"] = nombres
+    if valores:
+        kw["ExpressionAttributeValues"] = valores
+    try:
+        r = t.update_item(**kw)
+    except ClientError as e:
+        if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
+            raise
+        raise ErrorVenta("Ese producto ya no existe en el catálogo.") from None
+    return vista_producto(r["Attributes"])
 
 
 # ---------------------------------------------------------------- celular como escáner

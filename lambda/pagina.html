@@ -425,6 +425,27 @@ body.con-barra .principal { padding-bottom: calc(var(--alto-tab) + var(--alto-ba
 }
 @media (max-height: 700px) { .qr-marco { width: min(58vmin, 400px); } .cliente-cuerpo { gap: var(--e-4); padding-top: var(--e-4); } }
 
+.btn-celular { width: min(68vmin, 440px); }
+.pn-caja { width: min(68vmin, 440px); aspect-ratio: 1 / 1; display: grid; place-content: center; justify-items: center; gap: var(--e-3); text-align: center; border-radius: var(--r-3); background: var(--verde-fondo); padding: var(--e-5); }
+.pn-icono { width: 88px; height: 88px; border-radius: 50%; display: grid; place-items: center; background: var(--verde); color: #fff; }
+.pn-icono .ico { width: 44px; height: 44px; stroke-width: 1.5; }
+.pn-caja h2 { font-size: var(--t-28); }
+.pn-caja p { color: var(--tinta-2); max-width: 32ch; }
+.zona-botones { display: grid; gap: var(--e-2); width: min(68vmin, 440px); }
+.tel { font-family: var(--f-display); font-weight: 700; font-size: clamp(2rem, 9vw, 2.75rem); text-align: center; letter-spacing: .02em; min-height: 1.3em; margin: var(--e-2) 0 var(--e-1); }
+.tel .falta { color: var(--borde); }
+@media (min-width: 900px) and (orientation: landscape), (min-width: 1024px) {
+  .btn-celular, .pn-caja, .zona-botones { width: min(62vmin, 520px); }
+}
+@media (max-height: 700px) { .btn-celular, .pn-caja, .zona-botones { width: min(58vmin, 400px); } }
+
+/* última venta (deshacer dentro de 5 minutos) */
+.ultima { display: flex; align-items: center; gap: var(--e-3); padding: var(--e-2) var(--e-2) var(--e-2) var(--e-4); margin-bottom: var(--e-3); background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--r-2); }
+.ultima > .ico { color: var(--verde); }
+.ultima .txt { flex: 1; min-width: 0; display: grid; line-height: 1.3; }
+.ultima .txt strong { font-size: var(--t-14); }
+.ultima .txt span { font-size: var(--t-12); color: var(--tinta-2); }
+
 /* pago confirmado: el momento "wow" */
 .pantalla.es-pagado { background: var(--verde); transition: background-color var(--d-3) var(--curva); }
 .pagado { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--e-4); padding: var(--e-6) var(--e-4) calc(var(--e-6) + var(--inf)); color: #fff; text-align: center; }
@@ -577,8 +598,9 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
 .toast .ico { width: 22px; height: 22px; color: var(--verde-claro); }
 .toast-error .ico { color: #FFB4AB; }
 .toast-texto { flex: 1; font-weight: 700; font-size: var(--t-14); line-height: 1.35; }
-.toast-accion { flex: none; min-height: 44px; padding: 0 var(--e-3); border: 0; border-radius: var(--r-1); background: transparent; color: var(--verde-claro); font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.toast-accion:hover { background: rgba(255, 255, 255, .1); }
+.toast-accion { flex: none; min-height: 44px; padding: 0 var(--e-4); border: 0; border-radius: var(--r-1); background: var(--verde-claro); color: var(--tinta); font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.toast-accion:hover { background: #fff; }
+.toast-accion:focus-visible { outline-color: #fff; }
 .toast-accion .ico { width: 18px; height: 18px; }
 .toast-tiempo { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--verde-claro); transform-origin: left; animation: consumir linear forwards; }
 .toast.saliendo { opacity: 0; transform: translateY(8px); transition: opacity var(--d-2), transform var(--d-2); }
@@ -649,6 +671,8 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
     <symbol id="i-tienda" viewBox="0 0 24 24"><path d="M4 9.5V20h16V9.5"/><path d="M3 9.5l1.6-5h14.8l1.6 5a2.6 2.6 0 0 1-5 .9 2.6 2.6 0 0 1-5 0 2.6 2.6 0 0 1-5 0 2.6 2.6 0 0 1-3-.9z"/><path d="M10 20v-5h4v5"/></symbol>
     <symbol id="i-calcular" viewBox="0 0 24 24"><rect x="5" y="2.5" width="14" height="19" rx="2"/><path d="M8.5 6.5h7M8.5 11h.1M12 11h.1M15.5 11h.1M8.5 14.5h.1M12 14.5h.1M15.5 14.5v3.5M8.5 18h.1M12 18h.1"/></symbol>
     <symbol id="i-sinred" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 4.2-2.5M14.8 10.5A10 10 0 0 1 19 13M2 9.5a15 15 0 0 1 4.3-2.8M11 5.6A15 15 0 0 1 22 9.5"/><circle cx="12" cy="19.5" r=".6" fill="currentColor"/></symbol>
+    <symbol id="i-celular" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></symbol>
+    <symbol id="i-campana" viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></symbol>
     <symbol id="i-retroceso" viewBox="0 0 24 24"><path d="M9 5.5h10.5a1.5 1.5 0 0 1 1.5 1.5v10a1.5 1.5 0 0 1-1.5 1.5H9L3 12z"/><path d="M11.5 9.5l5 5M16.5 9.5l-5 5"/></symbol>
   </defs>
 </svg>
@@ -712,6 +736,11 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
           <button type="button" class="btn-icono" id="limpiar-busca" aria-label="Borrar búsqueda" hidden><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button>
         </form>
         <div class="chips filtros" id="filtros" role="group" aria-label="Categorías"></div>
+        <div class="ultima" id="ultima" hidden>
+          <svg class="ico" aria-hidden="true"><use href="#i-billete"/></svg>
+          <span class="txt"><strong id="ultima-txt"></strong><span id="ultima-tiempo"></span></span>
+          <button type="button" class="btn btn-secundario btn-chico" id="ultima-deshacer"><svg class="ico" aria-hidden="true"><use href="#i-deshacer"/></svg>Deshacer</button>
+        </div>
         <div id="aviso-vender" aria-live="polite"></div>
         <div class="rejilla" id="rejilla" aria-label="Productos"></div>
       </div>
@@ -724,6 +753,7 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
         <div class="cuenta-pie">
           <div class="total-fila"><span>Total</span><span class="cifra" id="total">$0.00</span></div>
           <p class="gana" id="gana"></p>
+          <p class="nota" id="nota-prueba" hidden>El producto de prueba solo se cobra con CoDi.</p>
           <div class="cuenta-acciones">
             <button type="button" class="btn btn-primario btn-lg btn-bloque" id="cobrar-codi" disabled><svg class="ico" aria-hidden="true"><use href="#i-qr"/></svg>Cobrar con CoDi</button>
             <button type="button" class="btn btn-secundario btn-lg btn-bloque" id="cobrar-efectivo" disabled><svg class="ico" aria-hidden="true"><use href="#i-billete"/></svg>Cobrar en efectivo</button>
@@ -768,6 +798,7 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
           <summary><svg class="ico" aria-hidden="true"><use href="#i-calcular"/></svg>Cómo calcula Cuadre<svg class="ico chev" aria-hidden="true"><use href="#i-abajo"/></svg></summary>
           <div class="cuerpo" id="mas-formulas"></div>
         </details>
+        <div class="mas-fila"><svg class="ico" aria-hidden="true"><use href="#i-deshacer"/></svg><div style="flex:1;min-width:0"><p class="mas-tit">Última venta en efectivo</p><p class="mas-sub" id="mas-ultima"></p></div><button type="button" class="btn btn-secundario btn-chico" id="mas-deshacer" hidden>Deshacer</button></div>
         <button type="button" class="mas-fila" id="salir"><svg class="ico" aria-hidden="true"><use href="#i-salir"/></svg>Salir de este dispositivo</button>
       </div>
       <p class="nota mas-nota">Cuadre es tu control de ventas y existencias. No envía información al SAT.</p>
@@ -939,7 +970,7 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
       capa.remove();
       if (!pila.length) { $("app").inert = false; document.body.classList.remove("con-capa"); }
       if (obj.alCerrar) obj.alCerrar();
-      if (previo && document.contains(previo) && !pila.length) { try { previo.focus({ preventScroll: true }); } catch (e) { /* nada */ } }
+      if (previo && document.contains(previo)) { try { previo.focus({ preventScroll: true }); } catch (e) { /* nada */ } }
     }
     return obj;
   }
@@ -948,7 +979,7 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
     var arriba = pila[pila.length - 1];
     if (!arriba) return;
     if (e.key === "Escape" && arriba.esc) { e.preventDefault(); arriba.cerrar(); return; }
-    if (e.key !== "Tab") return;
+    if (e.key !== "Tab") { if (arriba.teclas && !e.ctrlKey && !e.metaKey && !e.altKey) arriba.teclas(e); return; }
     var f = enfocables(arriba.caja);
     if (!f.length) { e.preventDefault(); return; }
     var primero = f[0], ultimo = f[f.length - 1];
@@ -1030,6 +1061,7 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
   });
   function salir(msg) {
     borrar("cuadre-clave"); clave = null; carrito = {}; catalogo = [];
+    guardarUltima(null);
     while (pila.length) pila[pila.length - 1].cerrar();
     mostrarEntrada(msg);
   }
@@ -1047,6 +1079,7 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
 
   // ---------------------------------------------------------------- navegación
   function iniciarApp(datos) {
+    pintarUltima();
     $("entrada").hidden = true;
     $("app").hidden = false;
     $("banda-red").hidden = enLinea;
@@ -1255,12 +1288,13 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
     });
     $("total").textContent = dinero(t.total);
     $("gana").textContent = ids.length ? "Ganas " + dinero(t.ganancia) + " en esta venta" : "";
-    var vacio = !ids.length;
+    var vacio = !ids.length, hayPrueba = ids.some(function (id) { var p = producto(id); return p && p.prueba; });
+    $("nota-prueba").hidden = !hayPrueba;
     $("cobrar-codi").disabled = vacio || !enLinea || ocupado;
-    $("cobrar-efectivo").disabled = vacio || ocupado;
+    $("cobrar-efectivo").disabled = vacio || ocupado || hayPrueba;
     $("vaciar").disabled = vacio || ocupado;
     $("barra-codi").disabled = !enLinea || ocupado;
-    $("barra-efectivo").disabled = ocupado;
+    $("barra-efectivo").disabled = ocupado || hayPrueba;
     $("barra-n").textContent = plural(t.piezas, "producto", "productos");
     $("barra-total").textContent = dinero(t.total);
     $("ver-cuenta").setAttribute("aria-label", "Ver la cuenta: " + plural(t.piezas, "producto", "productos") + ", " + dinero(t.total));
@@ -1355,11 +1389,11 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
     obj.caja.appendChild(cifra);
     obj.caja.appendChild(teclado(teclear, false));
     obj.caja.appendChild(h("div", { clase: "hoja-pie" }, listo));
-    obj.caja.addEventListener("keydown", function (e) {
+    obj.teclas = function (e) {
       if (/^\d$/.test(e.key)) { teclear(e.key); e.preventDefault(); }
       else if (e.key === "Backspace") { teclear("⌫"); e.preventDefault(); }
       else if (e.key === "Enter" && e.target.tagName !== "BUTTON") { listo.click(); e.preventDefault(); }
-    });
+    };
     pintar();
     enfocar(listo);
   }
@@ -1379,6 +1413,10 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
   function abrirEfectivo() {
     var t = totalCuenta();
     if (!t.total || ocupado) return;
+    if (Object.keys(carrito).some(function (id) { var p = producto(id); return p && p.prueba; })) {
+      toast("El producto de prueba solo se cobra con CoDi.", { icono: "info" });
+      return;
+    }
     cerrarCuenta();
     var total = t.total, valor = "";
     var obj = abrirCapa({ etiqueta: "t-efectivo", amplia: true });
@@ -1447,12 +1485,12 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
         errorEl.appendChild(h("div", { clase: "aviso aviso-rojo" }, icono("alerta"), h("span", { texto: e.message })));
       });
     });
-    obj.caja.addEventListener("keydown", function (e) {
+    obj.teclas = function (e) {
       if (/^\d$/.test(e.key)) { teclear(e.key); e.preventDefault(); }
       else if (e.key === "." || e.key === ",") { teclear("."); e.preventDefault(); }
       else if (e.key === "Backspace") { teclear("⌫"); e.preventDefault(); }
       else if (e.key === "Enter" && e.target.tagName !== "BUTTON" && !confirmar.disabled) { confirmar.click(); e.preventDefault(); }
-    });
+    };
     var datos = h("div", { clase: "ef-datos" },
       h("div", { clase: "ef-dato" }, h("span", { clase: "etq", texto: "Total" }), h("span", { clase: "cifra", texto: dinero(total) })),
       h("div", { clase: "ef-dato" }, h("span", { clase: "etq", texto: "Te dio" }), recibidoEl));
@@ -1471,17 +1509,52 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
     var partes = ["Venta " + v.numero];
     partes.push(v.cambio ? "cambio " + dinero(v.cambio) : dinero(v.total));
     partes.push("ganaste " + dinero(v.ganancia));
-    toast(partes.join(" · "), { ms: 5000, accion: { texto: "Deshacer", fn: function () { deshacerEfectivo(v, copia); } } });
+    toast(partes.join(" · "), { ms: 10000, accion: { texto: "Deshacer", fn: function () { deshacerEfectivo(v, copia); } } });
+    guardarUltima({ id: v.id, numero: v.numero, total: v.total, copia: copia, hasta: Date.now() + (5 * 60 - 10) * 1000 });
     vibrar(30);
   }
-  function deshacerEfectivo(v, copia) {
+  function deshacerEfectivo(v, copia, boton) {
+    if (boton) boton.setAttribute("aria-busy", "true");
     api("POST", "api/ventas/" + v.id + "/anular").then(function () {
       Object.keys(copia).forEach(function (id) { carrito[id] = Math.min((carrito[id] || 0) + copia[id], 999); actualizarTarjeta(id, false); });
+      guardarUltima(null);
       pintarCuenta();
       cargarCatalogo();
       toast("Venta " + v.numero + " deshecha. Los productos regresaron a la cuenta.", { icono: "deshacer" });
-    }).catch(function (e) { toast(e.message, { error: true }); });
+    }).catch(function (e) {
+      if (e.status === 400) guardarUltima(null);
+      toast(e.message, { error: true });
+    }).then(function () { if (boton) boton.removeAttribute("aria-busy"); });
   }
+
+  // ---------------------------------------------------------------- última venta en efectivo (5 minutos para deshacer)
+  var ultima = null, relojUltima = null;
+  try { ultima = JSON.parse(leer("cuadre-ultima") || "null"); } catch (e) { ultima = null; }
+  function guardarUltima(u) {
+    ultima = u;
+    if (u) guardar("cuadre-ultima", JSON.stringify(u)); else borrar("cuadre-ultima");
+    pintarUltima();
+  }
+  function pintarUltima() {
+    var vigente = ultima && ultima.hasta > Date.now();
+    if (ultima && !vigente) { ultima = null; borrar("cuadre-ultima"); }
+    $("ultima").hidden = !vigente;
+    $("mas-deshacer").hidden = !vigente;
+    if (!vigente) {
+      $("mas-ultima").textContent = "No hay ventas para deshacer. Una venta en efectivo se puede deshacer durante 5 minutos.";
+      if (relojUltima) { clearInterval(relojUltima); relojUltima = null; }
+      return;
+    }
+    var resta = Math.max(0, Math.round((ultima.hasta - Date.now()) / 1000));
+    var reloj = Math.floor(resta / 60) + ":" + String(resta % 60).padStart(2, "0");
+    $("ultima-txt").textContent = "Última venta: Venta " + ultima.numero + ", " + dinero(ultima.total) + " en efectivo";
+    $("ultima-tiempo").textContent = "Puedes deshacerla durante " + reloj + " más";
+    $("mas-ultima").textContent = "Venta " + ultima.numero + ", " + dinero(ultima.total) + ". Puedes deshacerla durante " + reloj + " más.";
+    if (!relojUltima) relojUltima = setInterval(pintarUltima, 1000);
+  }
+  function deshacerUltima(e) { if (ultima) deshacerEfectivo(ultima, ultima.copia || {}, e.currentTarget); }
+  $("ultima-deshacer").addEventListener("click", deshacerUltima);
+  $("mas-deshacer").addEventListener("click", deshacerUltima);
   $("cobrar-efectivo").addEventListener("click", abrirEfectivo);
   $("barra-efectivo").addEventListener("click", abrirEfectivo);
 
@@ -1555,6 +1628,7 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
       estado.appendChild(h("span", { texto: txt }));
     }
     function mostrarAcciones() {
+      vaciar(zonaBotones);
       vaciar(acciones);
       acciones.appendChild(h("button", { type: "button", clase: "btn btn-primario btn-lg btn-bloque", onclick: function () { obj.cerrar(); cobrarCodi(); } }, icono("qr"), "Cobrar otra vez con CoDi"));
       acciones.appendChild(h("button", { type: "button", clase: "btn btn-secundario btn-lg btn-bloque", onclick: function () { obj.cerrar(); abrirEfectivo(); } }, icono("billete"), "Cobrar en efectivo"));
@@ -1565,28 +1639,128 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
       h("li", null, h("span", { clase: "num" }, icono("banco")), h("span", { texto: "Abre la app de tu banco" })),
       h("li", null, h("span", { clase: "num" }, icono("qr")), h("span", { texto: "Entra a CoDi o a Pagar con QR" })),
       h("li", null, h("span", { clase: "num" }, icono("escanear")), h("span", { texto: "Escanea este código y confirma" })));
+    var modo = "qr", pnVence = null, ultimos4 = "", pnAvisado = false;
+    var qrVence = (v.vence || 0) - 30;
+    var celularBtn = h("button", { type: "button", clase: "btn btn-secundario btn-lg btn-celular", onclick: function () { pedirCelular(); } }, icono("celular"), "Enviar al celular");
+    var pnTexto = h("p");
+    var pnCaja = h("div", { clase: "pn-caja", hidden: true },
+      h("span", { clase: "pn-icono", "aria-hidden": "true" }, icono("campana")),
+      h("h2", { texto: "Revisa tu celular" }), pnTexto);
+    var zonaBotones = h("div", { clase: "zona-botones" }, celularBtn);
+    var pasosPN = h("ol", { clase: "pasos", "aria-label": "Cómo pagar", hidden: true },
+      h("li", null, h("span", { clase: "num" }, icono("campana")), h("span", { texto: "Abre el aviso de tu banco" })),
+      h("li", null, h("span", { clase: "num" }, icono("check")), h("span", { texto: "Revisa el monto y acepta el pago" })));
+    function modoQR() {
+      modo = "qr";
+      marco.hidden = false; pnCaja.hidden = true; pasos.hidden = false; pasosPN.hidden = true;
+      vaciar(zonaBotones);
+      if (qrVence > Date.now() / 1000) { if ((v.envios_pn || 0) < 3) zonaBotones.appendChild(celularBtn); }
+      else zonaBotones.appendChild(h("button", { type: "button", clase: "btn btn-primario btn-lg", onclick: function () { obj.cerrar(); cobrarCodi(); } }, icono("qr"), "Cobrar otra vez con CoDi"));
+      if ((v.envios_pn || 0) < 3 && qrVence <= Date.now() / 1000) zonaBotones.appendChild(celularBtn);
+      ponerEstado("Esperando el pago…", true);
+      tick();
+    }
+    function modoPN() {
+      modo = "pn"; pnAvisado = false;
+      marco.hidden = true; pnCaja.hidden = false; pasos.hidden = true; pasosPN.hidden = false;
+      pnTexto.textContent = "Mandamos la solicitud de cobro por " + dinero(v.total) + " al celular que termina en " + ultimos4 + ". Ábrela en la app de tu banco y acepta el pago.";
+      vaciar(zonaBotones);
+      zonaBotones.appendChild(h("button", { type: "button", clase: "btn btn-secundario btn-lg", onclick: modoQR }, icono("qr"), "Mostrar el QR"));
+      if ((v.envios_pn || 0) < 3) zonaBotones.appendChild(h("button", { type: "button", clase: "btn btn-fantasma", onclick: function () { pedirCelular(); } }, icono("celular"), "Enviar a otro número"));
+      ponerEstado("Esperando el pago…", true);
+      tick();
+    }
+    function pedirCelular() {
+      var dig = "";
+      var capa = abrirCapa({ etiqueta: "t-tel" });
+      capa.caja.appendChild(cabHoja("t-tel", "Celular del cliente", capa));
+      var pant = h("p", { clase: "tel", "aria-live": "polite" });
+      var err = h("div", { role: "alert" });
+      var enviar = h("button", { type: "button", clase: "btn btn-primario btn-lg btn-bloque", disabled: true }, icono("celular"), "Enviar cobro de " + dinero(v.total));
+      function pintarTel() {
+        vaciar(pant);
+        var bonito = (dig.slice(0, 2) + " " + dig.slice(2, 6) + " " + dig.slice(6)).trim();
+        if (dig) pant.appendChild(document.createTextNode(bonito));
+        if (dig.length < 10) pant.appendChild(h("span", { clase: "falta", texto: (dig ? " " : "") + "_".repeat(10 - dig.length) }));
+        enviar.disabled = dig.length !== 10;
+      }
+      function teclear(k) { if (k === "⌫") dig = dig.slice(0, -1); else if (dig.length < 10) dig += k; vaciar(err); pintarTel(); }
+      enviar.addEventListener("click", function () {
+        if (dig.length !== 10) return;
+        enviar.setAttribute("aria-busy", "true");
+        vaciar(err);
+        api("POST", "api/ventas/" + v.id + "/celular", { telefono: dig }).then(function (act) {
+          ultimos4 = dig.slice(-4); dig = "";
+          v.envios_pn = act.envios_pn; v.vence = act.vence; pnVence = act.pn_vence;
+          capa.cerrar();
+          if (act.estado === "pagada") { terminado = true; detener(); mostrarPagado(obj, act); return; }
+          modoPN();
+          anunciar("Solicitud de cobro enviada al celular que termina en " + ultimos4 + ".");
+        }).catch(function (e) {
+          enviar.removeAttribute("aria-busy");
+          err.appendChild(h("div", { clase: "aviso aviso-rojo" }, icono("alerta"), h("span", { texto: e.message })));
+          err.appendChild(h("button", { type: "button", clase: "btn btn-fantasma btn-bloque", style: "margin-top:8px", onclick: function () { capa.cerrar(); modoQR(); } }, icono("qr"), "Mostrar el QR"));
+        });
+      });
+      capa.caja.appendChild(h("p", { clase: "nota", texto: "Escribe los 10 dígitos del celular con CoDi. El número no se guarda." }));
+      capa.caja.appendChild(pant);
+      capa.caja.appendChild(err);
+      capa.caja.appendChild(teclado(teclear, false));
+      capa.caja.appendChild(h("div", { clase: "hoja-pie" }, enviar));
+      capa.teclas = function (e) {
+        if (/^\d$/.test(e.key)) { teclear(e.key); e.preventDefault(); }
+        else if (e.key === "Backspace") { teclear("⌫"); e.preventDefault(); }
+        else if (e.key === "Enter" && e.target.tagName !== "BUTTON" && !enviar.disabled) { enviar.click(); e.preventDefault(); }
+      };
+      document.addEventListener("paste", pegar);
+      var alCerrarTel = capa.alCerrar;
+      capa.alCerrar = function () { document.removeEventListener("paste", pegar); dig = ""; if (alCerrarTel) alCerrarTel(); };
+      function pegar(e) {
+        var t = ((e.clipboardData || window.clipboardData).getData("text") || "").replace(/\D/g, "");
+        if (t.length === 12 && t.indexOf("52") === 0) t = t.slice(2);
+        dig = t.slice(0, 10); pintarTel(); e.preventDefault();
+      }
+      pintarTel();
+      enfocar(capa.caja.querySelector(".tecla"));
+    }
     var marco = h("div", { clase: "qr-marco" },
       src ? h("img", { src: src, alt: "Código QR de CoDi para pagar " + dinero(v.total) }) : h("div", { clase: "qr-falta", texto: "No llegó la imagen del QR. Cancela y cobra otra vez." }),
       anillo.svg);
     caja.appendChild(h("div", { clase: "cliente" },
       h("div", { clase: "cliente-sup" }, h("span", { clase: "nota", texto: "Venta " + v.numero + " · cobro con CoDi" }), cancelar),
       h("div", { clase: "cliente-cuerpo" },
-        h("div", { clase: "qr-zona" }, marco, estado, h("p", { clase: "vence" }, icono("reloj"), venceEl)),
+        h("div", { clase: "qr-zona" }, marco, pnCaja, estado, h("p", { clase: "vence" }, icono("reloj"), venceEl), zonaBotones),
         h("div", { clase: "cliente-info" },
           h("p", { clase: "cliente-tienda" }, "Paga a ", h("strong", { texto: COMERCIO })),
           h("p", { clase: "cliente-monto cifra", id: "t-cliente", texto: dinero(v.total) }),
-          pasos,
+          pasos, pasosPN,
           TITULAR ? h("p", { clase: "titular" }, "En tu banco aparecerá como ", h("strong", { texto: TITULAR })) : null,
           h("p", { clase: "titular", texto: "Concepto en tu banco: " + v.concepto }),
           avisoExtra, acciones))));
 
     var inicio = Date.now(), vencioEn = null, terminado = false;
+    function reloj(seg) { return Math.floor(seg / 60) + ":" + String(seg % 60).padStart(2, "0"); }
     function tick() {
-      var resta = Math.max(0, Math.round((v.vence || 0) - 30 - Date.now() / 1000));
+      var ahora = Date.now() / 1000;
+      var resta = Math.max(0, Math.round(qrVence - ahora));
       var frac = Math.max(0, Math.min(1, resta / vigencia));
       anillo.avance.setAttribute("stroke-dashoffset", String(100 * (1 - frac)));
       anillo.svg.classList.toggle("poco-tiempo", resta <= 60);
-      venceEl.textContent = resta > 0 ? "Vence en " + Math.floor(resta / 60) + ":" + String(resta % 60).padStart(2, "0") : "Código vencido";
+      if (modo === "pn") {
+        var restaPN = Math.max(0, Math.round((pnVence || 0) - ahora));
+        venceEl.textContent = restaPN > 0 ? "La solicitud vence en " + reloj(restaPN) : "La solicitud venció";
+        if (!restaPN && !pnAvisado && !terminado) {
+          pnAvisado = true;
+          ponerEstado("La solicitud al celular venció sin pago. Muestra el QR o envíala otra vez.", false);
+          if (qrVence <= ahora) {
+            vaciar(zonaBotones);
+            zonaBotones.appendChild(h("button", { type: "button", clase: "btn btn-primario btn-lg", onclick: function () { obj.cerrar(); cobrarCodi(); } }, icono("qr"), "Cobrar otra vez con CoDi"));
+            if ((v.envios_pn || 0) < 3) zonaBotones.appendChild(h("button", { type: "button", clase: "btn btn-secundario btn-lg", onclick: function () { pedirCelular(); } }, icono("celular"), "Enviar otra vez al celular"));
+          }
+        }
+        return;
+      }
+      venceEl.textContent = resta > 0 ? "Vence en " + reloj(resta) : "Código vencido";
     }
     function sondear() {
       if (terminado) return;
@@ -1853,7 +2027,7 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
     var tarjeta = h("section", { clase: "tarjeta", "aria-label": "Productos de " + provRecibir });
     lista.forEach(function (p) {
       var inp = h("input", { clase: "num-input", type: "text", inputmode: "numeric", pattern: "[0-9]*", placeholder: "0", "aria-label": "Piezas que llegaron de " + p.nombre, oninput: recalcular });
-      var costo = h("input", { clase: "entrada-texto", type: "text", inputmode: "decimal", value: String(p.costo), "aria-label": "Costo por pieza de " + p.nombre, oninput: recalcular });
+      var costo = h("input", { clase: "entrada-texto", type: "text", inputmode: "decimal", value: Number(p.costo).toFixed(2), "aria-label": "Costo por pieza de " + p.nombre, oninput: recalcular });
       estado[p.id] = { cant: inp, costo: costo, p: p };
       function mover(n) { var v = Math.max(0, (parseInt(inp.value, 10) || 0) + n); inp.value = v ? String(v) : ""; recalcular(); }
       tarjeta.appendChild(h("div", { clase: "llega" },
@@ -1905,7 +2079,7 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
   function pintarFormulas(el) {
     vaciar(el);
     el.appendChild(h("p", { texto: "Ganancia = lo que vendiste − lo que te costó esa mercancía. Las compras a proveedores son dinero que sale de la caja; no cambian la ganancia." }));
-    el.appendChild(h("p", { texto: "Comisión que conservaste = cobros con CoDi × " + COMISION + " % + " + IVA + " % de IVA. Es una tarifa de referencia de terminal, no un cargo real." }));
+    el.appendChild(h("p", { texto: "Comisión que conservaste = cobros con CoDi × " + COMISION + " % más IVA. Es una tarifa de referencia de terminal, no un cargo real." }));
     el.appendChild(h("p", { texto: "Qué pedir = venta diaria promedio × (días entre visitas + colchón) − lo que quedará cuando llegue el repartidor, en cajas completas." }));
     el.appendChild(h("p", { texto: "Los días marcados como simulados vienen de datos de ejemplo, no de ventas reales." }));
   }

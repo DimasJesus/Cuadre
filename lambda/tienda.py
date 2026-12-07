@@ -209,6 +209,7 @@ def vista_producto(p: dict, estado: dict | None = None) -> dict:
         "proveedor": p.get("proveedor"), "unidades_por_caja": p.get("unidades_por_caja", 1),
         "dias_entre_visitas": p.get("dias_entre_visitas", 7),
         "prueba": bool(p.get("prueba", False)), "categoria": categoria_de(p),
+        "servicio": bool(p.get("servicio", False)),
     }
     if estado is not None:
         vista.update(estado)
@@ -298,6 +299,8 @@ def armar_venta(t, lineas) -> dict:
         renglon = {"id": pid, "nombre": p["nombre"], "cantidad": cant, "precio": precio, "costo": costo}
         if p.get("prueba"):
             renglon["prueba"] = True
+        if p.get("servicio"):
+            renglon["servicio"] = True
         items.append(renglon)
         total += precio * cant
         costo_total += costo * cant
@@ -322,12 +325,13 @@ def _acciones_aplicar(t, venta: dict, metodo: str, ts: int, signo: int = 1) -> l
     fecha = venta["fecha"]
     acciones = []
     for it in venta["items"]:
-        acciones.append({"Update": {
-            "TableName": nombre, "Key": {"pk": "PROD", "sk": it["id"]},
-            "UpdateExpression": "ADD existencia :menos",
-            "ConditionExpression": "attribute_exists(pk)",
-            "ExpressionAttributeValues": {":menos": -int(it["cantidad"]) * signo},
-        }})
+        if not it.get("servicio"):          # los servicios no llevan existencias
+            acciones.append({"Update": {
+                "TableName": nombre, "Key": {"pk": "PROD", "sk": it["id"]},
+                "UpdateExpression": "ADD existencia :menos",
+                "ConditionExpression": "attribute_exists(pk)",
+                "ExpressionAttributeValues": {":menos": -int(it["cantidad"]) * signo},
+            }})
         acciones.append({"Update": {
             "TableName": nombre, "Key": {"pk": f"UD#{it['id']}", "sk": fecha},
             "UpdateExpression": "ADD unidades :c, ganancia :g",
@@ -764,6 +768,10 @@ def _campos_producto(t, datos, nuevo: bool, producto_id: str | None = None) -> d
         "unidades_por_caja": _entero(datos, "unidades_por_caja", "piezas por caja", 1, 1000, False),
         "dias_entre_visitas": _entero(datos, "dias_entre_visitas", "días entre visitas", 1, 60, False),
     }
+    if datos.get("servicio") is not None:
+        if not isinstance(datos["servicio"], bool):
+            raise ErrorVenta("Indica si es un servicio.")
+        c["servicio"] = datos["servicio"]
     if datos.get("categoria") is not None:
         cat = limpiar_categoria(datos["categoria"])
         if not cat:
@@ -787,6 +795,8 @@ def _campos_producto(t, datos, nuevo: bool, producto_id: str | None = None) -> d
         for p in productos(t):
             if p["sk"] != producto_id and " ".join(p["nombre"].split()).lower() == nombre.lower():
                 raise ErrorVenta(f"Ya existe un producto llamado {p['nombre']}.")
+    if c.get("servicio"):
+        c["existencia"] = 0                       # un servicio no lleva existencias
     return {k: v for k, v in c.items() if v is not None}
 
 
@@ -806,7 +816,7 @@ def crear_producto(t, datos) -> dict:
     item = {"pk": "PROD", "sk": pid, "nombre": c["nombre"], "precio": c["precio"], "costo": c["costo"],
             "existencia": c.get("existencia", 0), "proveedor": c.get("proveedor") or "Sin proveedor",
             "unidades_por_caja": c.get("unidades_por_caja", 1), "dias_entre_visitas": c.get("dias_entre_visitas", 7),
-            "orden": 500, "prueba": False, "categoria": c.get("categoria") or categoria_de({"nombre": c["nombre"]}),
+            "orden": 500, "prueba": False, "servicio": bool(c.get("servicio", False)), "categoria": c.get("categoria") or categoria_de({"nombre": c["nombre"]}),
             "ultima_visita": fecha_local()}
     if c.get("codigo"):
         item["codigo"] = c["codigo"]
@@ -967,8 +977,12 @@ def asignar_codigo(t, producto_id: str, codigo) -> dict:
 
 # ---------------------------------------------------------------- compras (gastos)
 
-def registrar_compra(t, proveedor, lineas) -> dict:
-    """El repartidor surtió: suben existencias, se actualiza el costo y se registra el gasto."""
+def registrar_compra(t, proveedor, lineas, pagado_con="efectivo") -> dict:
+    """El repartidor surtió: suben existencias, se actualiza el costo y se registra el gasto.
+
+    pagado_con: "efectivo" (salió de la caja: cuenta en el corte) u "otro" (transferencia, tarjeta…)."""
+    if pagado_con not in ("efectivo", "otro"):
+        raise ErrorVenta("Indica si pagaste con efectivo de la caja o de otra forma.")
     if not isinstance(proveedor, str) or not proveedor.strip() or len(proveedor) > 60:
         raise ErrorVenta("Indica el proveedor.")
     if not isinstance(lineas, list) or not lineas or len(lineas) > 40:
@@ -982,6 +996,8 @@ def registrar_compra(t, proveedor, lineas) -> dict:
         cant = linea.get("cantidad") if isinstance(linea, dict) else None
         if pid not in catalogo or pid in vistos:
             raise ErrorVenta("Producto inválido o repetido en la compra.")
+        if catalogo[pid].get("servicio"):
+            raise ErrorVenta("Los servicios no se surten: no llevan existencias.")
         if isinstance(cant, bool) or not isinstance(cant, int) or not 1 <= cant <= 10000:
             raise ErrorVenta("La cantidad debe ser un entero entre 1 y 10,000.")
         costo = linea.get("costo_unitario", catalogo[pid]["costo"])
@@ -996,7 +1012,7 @@ def registrar_compra(t, proveedor, lineas) -> dict:
         monto += costo * cant
     monto = dinero(monto)
     compra = {"pk": "COMPRA", "sk": f"{fecha}#{ts}#{uuid.uuid4().hex[:8]}",
-              "proveedor": proveedor.strip(), "items": items, "monto": monto, "ts": ts}
+              "proveedor": proveedor.strip(), "items": items, "monto": monto, "ts": ts, "pagado_con": pagado_con}
     acciones = [{"Put": {"TableName": t.name, "Item": compra}}]
     for it in items:
         acciones.append({"Update": {
@@ -1007,12 +1023,86 @@ def registrar_compra(t, proveedor, lineas) -> dict:
         }})
     acciones.append({"Update": {
         "TableName": t.name, "Key": {"pk": "DIA", "sk": fecha},
-        "UpdateExpression": "ADD compras :m", "ExpressionAttributeValues": {":m": monto},
+        "UpdateExpression": "ADD compras :m" + (", compras_efectivo :m" if pagado_con == "efectivo" else ""),
+        "ExpressionAttributeValues": {":m": monto},
     }})
     if len(acciones) > 100:
         raise ErrorVenta("Demasiados productos en una sola compra.")
     _transaccion(t, acciones)
-    return _a_json({"proveedor": compra["proveedor"], "monto": monto, "items": items, "fecha": fecha})
+    return _a_json({"proveedor": compra["proveedor"], "monto": monto, "items": items, "fecha": fecha,
+                    "pagado_con": pagado_con})
+
+
+# ---------------------------------------------------------------- corte de caja
+
+MAX_CAJA = Decimal("1000000")
+
+
+def _monto_caja(valor, etiqueta: str) -> Decimal:
+    if isinstance(valor, bool) or not isinstance(valor, (int, float, str)):
+        raise ErrorVenta(f"Escribe {etiqueta}.")
+    try:
+        d = dinero(valor)
+    except Exception:
+        raise ErrorVenta(f"Revisa {etiqueta}.") from None
+    if not d.is_finite() or d < 0 or d > MAX_CAJA:
+        raise ErrorVenta(f"Revisa {etiqueta}: de $0 a $1,000,000.")
+    return d
+
+
+def _cortes_del_dia(t, fecha: str) -> list[dict]:
+    from boto3.dynamodb.conditions import Key
+    r = t.query(KeyConditionExpression=Key("pk").eq("CORTE") & Key("sk").begins_with(f"{fecha}#"))
+    return r.get("Items", [])
+
+
+def _fondo_sugerido(t) -> Decimal:
+    from boto3.dynamodb.conditions import Key
+    r = t.query(KeyConditionExpression=Key("pk").eq("CORTE"), ScanIndexForward=False, Limit=1)
+    items = r.get("Items", [])
+    return Decimal(items[0]["fondo"]) if items else Decimal("0")
+
+
+def _vista_corte(c: dict) -> dict:
+    return _a_json({k: c.get(k) for k in ("fecha", "ts", "fondo", "ventas_efectivo", "compras_efectivo",
+                                         "esperado", "contado", "diferencia", "resultado")})
+
+
+def datos_corte(t, fecha: str | None = None) -> dict:
+    """Lo que debería haber en la caja hoy (sin el fondo) y los cortes ya hechos."""
+    fecha = fecha or fecha_local()
+    dia = t.get_item(Key={"pk": "DIA", "sk": fecha}).get("Item", {})
+    return _a_json({
+        "fecha": fecha,
+        "ventas_efectivo": dinero(dia.get("ventas_efectivo", 0)),
+        "compras_efectivo": dinero(dia.get("compras_efectivo", 0)),
+        "simulado": bool(dia.get("simulado", False)),
+        "fondo_sugerido": _fondo_sugerido(t),
+        "cortes": [_vista_corte(c) for c in _cortes_del_dia(t, fecha)],
+    })
+
+
+def crear_corte(t, fondo, contado) -> dict:
+    """Corte de caja de hoy: esperado = fondo + ventas en efectivo − compras pagadas con efectivo.
+
+    Las ventas en efectivo ya vienen netas (el cambio no entra a la caja) y sin las ventas deshechas.
+    """
+    import secrets
+    fondo = _monto_caja(fondo, "con cuánto abriste la caja")
+    contado = _monto_caja(contado, "cuánto dinero hay en la caja")
+    ts = ahora()
+    fecha = fecha_local(ts)
+    dia = t.get_item(Key={"pk": "DIA", "sk": fecha}).get("Item", {})
+    ventas = dinero(dia.get("ventas_efectivo", 0))
+    compras = dinero(dia.get("compras_efectivo", 0))
+    esperado = dinero(fondo + ventas - compras)
+    diferencia = dinero(contado - esperado)
+    resultado = "cuadra" if diferencia == 0 else ("sobran" if diferencia > 0 else "faltan")
+    corte = {"pk": "CORTE", "sk": f"{fecha}#{ts:012d}#{secrets.token_hex(3)}", "fecha": fecha, "ts": ts,
+             "fondo": fondo, "ventas_efectivo": ventas, "compras_efectivo": compras, "esperado": esperado,
+             "contado": contado, "diferencia": diferencia, "resultado": resultado}
+    t.put_item(Item=corte)
+    return _vista_corte(corte)
 
 
 # ---------------------------------------------------------------- resurtido
@@ -1056,7 +1146,7 @@ def plan_resurtido(t, hoy: str | None = None) -> dict:
     colchon = colchon_dias()
     lista = []
     for p in productos(t):
-        if p.get("prueba"):
+        if p.get("prueba") or p.get("servicio"):
             continue
         d, dias_usados = demanda_diaria(t, p["sk"], hoy)
         r = int(p.get("dias_entre_visitas", 7))

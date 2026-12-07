@@ -94,3 +94,27 @@ def test_el_negocio_crea_sus_propias_categorias(aws):
     cats = {x["categoria"] for x in cuerpo(api.handler(evento("GET", "/api/productos"), None))["productos"]}
     assert "Tornillería" in cats
     assert cuerpo(editar(p["id"], {"categoria": "Ferretería"}))["categoria"] == "Ferretería"
+
+
+def test_servicio_sin_existencias_no_se_surte(aws):
+    sv = cuerpo(alta({"nombre": "Corte de cabello", "precio": 120, "costo": 0, "categoria": "Servicios",
+                      "servicio": True, "existencia": 5}))
+    assert sv["servicio"] is True and sv["existencia"] == 0
+    for metodo in ("efectivo",):
+        r = api.handler(evento("POST", "/api/ventas", {"items": [{"id": sv["id"], "cantidad": 3}], "metodo": metodo}), None)
+        assert r["statusCode"] == 201 and cuerpo(r)["ganancia"] == 360
+    item = aws["tabla"].get_item(Key={"pk": "PROD", "sk": sv["id"]})["Item"]
+    assert int(item["existencia"]) == 0                       # no se mueve
+    plan = cuerpo(api.handler(evento("GET", "/api/surtir"), None))
+    assert sv["id"] not in [p["id"] for p in plan["productos"]]
+    r = api.handler(evento("POST", "/api/compras", {"proveedor": "x", "items": [{"id": sv["id"], "cantidad": 1}]}), None)
+    assert r["statusCode"] == 400 and "servicios" in cuerpo(r)["error"]
+    v = cuerpo(api.handler(evento("POST", "/api/ventas", {"items": [{"id": sv["id"], "cantidad": 1}], "metodo": "efectivo"}), None))
+    assert api.handler(evento("POST", "/api/ventas/{id}/anular", params={"id": v["id"]}), None)["statusCode"] == 200
+    res = cuerpo(api.handler(evento("GET", "/api/resumen"), None))
+    assert res["ganancia_bruta"] == 360 and res["top"][0]["nombre"] == "Corte de cabello"
+
+
+def test_convertir_en_servicio_y_valor_invalido(aws):
+    assert cuerpo(editar("papas45", {"servicio": True}))["existencia"] == 0
+    assert editar("coca600", {"servicio": "si"})["statusCode"] == 400

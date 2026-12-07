@@ -1,0 +1,67 @@
+"""Corte de caja: fondo + ventas en efectivo − compras pagadas con efectivo = esperado."""
+import pytest
+
+import api
+from fakes import cuerpo, evento
+
+
+def vender(items, **extra):
+    r = api.handler(evento("POST", "/api/ventas", {"items": items, "metodo": "efectivo", **extra}), None)
+    assert r["statusCode"] == 201, r["body"]
+    return cuerpo(r)
+
+
+def comprar(pagado_con=None, cantidad=10):
+    datos = {"proveedor": "Coca-Cola", "items": [{"id": "coca600", "cantidad": cantidad, "costo_unitario": 18}]}
+    if pagado_con:
+        datos["pagado_con"] = pagado_con
+    return api.handler(evento("POST", "/api/compras", datos), None)
+
+
+def corte(fondo, contado):
+    return api.handler(evento("POST", "/api/cortes", {"fondo": fondo, "contado": contado}), None)
+
+
+def test_cuadra_con_ventas_cambio_compras_y_venta_deshecha(aws):
+    vender([{"id": "coca600", "cantidad": 2}], recibido=100)            # entran 44 (el cambio no se queda)
+    v = vender([{"id": "papas45", "cantidad": 1}])                        # entran 19…
+    api.handler(evento("POST", "/api/ventas/{id}/anular", params={"id": v["id"]}), None)   # …y se deshacen
+    assert comprar("efectivo", cantidad=1)["statusCode"] == 201          # salen 18 de la caja
+    assert comprar("otro", cantidad=5)["statusCode"] == 201              # transferencia: no cuenta
+    d = cuerpo(api.handler(evento("GET", "/api/cortes"), None))
+    assert d["ventas_efectivo"] == 44 and d["compras_efectivo"] == 18 and d["fondo_sugerido"] == 0
+    r = cuerpo(corte(500, "526"))
+    assert r["esperado"] == 526 and r["diferencia"] == 0 and r["resultado"] == "cuadra"
+
+
+def test_faltan_y_sobran_y_queda_historial(aws):
+    vender([{"id": "coca600", "cantidad": 1}])
+    assert cuerpo(corte(300, 300))["resultado"] == "faltan"
+    f = cuerpo(corte(300, 277))
+    assert f["diferencia"] == -45 and f["resultado"] == "faltan"
+    aws["reloj"]["t"] += 60
+    s = cuerpo(corte(300, 330.5))
+    assert s["diferencia"] == 8.5 and s["resultado"] == "sobran"
+    d = cuerpo(api.handler(evento("GET", "/api/cortes"), None))
+    assert [c["resultado"] for c in d["cortes"]] == ["faltan", "faltan", "sobran"]
+    assert d["fondo_sugerido"] == 300                                   # el siguiente corte propone el mismo fondo
+
+
+@pytest.mark.parametrize("fondo, contado", [(None, 10), (10, None), (-1, 10), (10, "abc"), (True, 10), (10, 1000001)])
+def test_corte_invalido(aws, fondo, contado):
+    r = corte(fondo, contado)
+    assert r["statusCode"] == 400
+    assert cuerpo(api.handler(evento("GET", "/api/cortes"), None))["cortes"] == []
+
+
+def test_compra_sin_forma_de_pago_cuenta_como_efectivo_y_forma_invalida(aws):
+    comprar(None, cantidad=1)
+    assert cuerpo(api.handler(evento("GET", "/api/cortes"), None))["compras_efectivo"] == 18
+    r = comprar("tarjeta")
+    assert r["statusCode"] == 400 and "efectivo" in cuerpo(r)["error"]
+
+
+def test_cortes_de_otro_dia(aws):
+    r = api.handler(evento("GET", "/api/cortes", query={"fecha": "2026-12-05"}), None)
+    assert cuerpo(r)["cortes"] == [] and cuerpo(r)["fecha"] == "2026-12-05"
+    assert api.handler(evento("GET", "/api/cortes", query={"fecha": "ayer"}), None)["statusCode"] == 400

@@ -11,7 +11,9 @@ Rutas:
   POST /api/ventas/{id}/celular  {telefono} cobrar la venta CoDi pendiente al celular (/codi/pn);
                                  el teléfono no se guarda ni se loguea
   GET  /api/surtir               pedido sugerido para el repartidor
-  POST /api/compras              {proveedor, items:[{id,cantidad,costo_unitario?}]}
+  POST /api/compras              {proveedor, items:[{id,cantidad,costo_unitario?}], pagado_con?: "efectivo"|"otro"}
+  GET  /api/cortes?fecha=        efectivo esperado del día y cortes hechos
+  POST /api/cortes               {fondo, contado} corte de caja de hoy: cuadra / faltan / sobran
   GET  /api/resumen?fecha=AAAA-MM-DD
 
 Celular como escáner de la computadora:
@@ -236,7 +238,16 @@ def handler(event, context):
             return json_resp(200, tienda.plan_resurtido(t))
         if metodo == "POST" and recurso == "/api/compras":
             datos = _json_body(event)
-            return json_resp(201, tienda.registrar_compra(t, datos.get("proveedor"), datos.get("items")))
+            return json_resp(201, tienda.registrar_compra(t, datos.get("proveedor"), datos.get("items"),
+                                                          datos.get("pagado_con", "efectivo")))
+        if recurso == "/api/cortes" and metodo == "GET":
+            fecha = (event.get("queryStringParameters") or {}).get("fecha")
+            if fecha and not _FECHA.match(fecha):
+                return json_resp(400, {"error": "Fecha inválida (AAAA-MM-DD)."})
+            return json_resp(200, tienda.datos_corte(t, fecha))
+        if recurso == "/api/cortes" and metodo == "POST":
+            datos = _json_body(event)
+            return json_resp(201, tienda.crear_corte(t, datos.get("fondo"), datos.get("contado")))
         if metodo == "GET" and recurso == "/api/resumen":
             fecha = (event.get("queryStringParameters") or {}).get("fecha")
             if fecha and not _FECHA.match(fecha):

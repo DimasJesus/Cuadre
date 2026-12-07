@@ -655,7 +655,7 @@ details.mas-fila .cuerpo { padding: var(--e-3) 0 0 36px; display: grid; gap: var
 /* ---------- avisos breves */
 .toasts { position: fixed; left: var(--e-3); right: var(--e-3); bottom: calc(var(--alto-tab) + var(--inf) + var(--e-3)); z-index: 70; display: grid; gap: var(--e-2); pointer-events: none; }
 body.con-barra .toasts { bottom: calc(var(--alto-tab) + var(--alto-barra) + var(--inf) + var(--e-3)); }
-body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
+body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset-top, 0px)); }
 .toast {
   position: relative; overflow: hidden; pointer-events: auto; display: flex; align-items: center; gap: var(--e-3);
   min-height: 56px; padding: var(--e-2) var(--e-2) var(--e-2) var(--e-4); border-radius: var(--r-2); background: var(--tinta); color: #fff;
@@ -1299,6 +1299,7 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
   }
   function textoExistencia(p) {
     if (p.prueba) return { txt: "Para probar el cobro con CoDi", poco: false };
+    if (p.servicio) return { txt: "Servicio", poco: false };
     var n = p.existencia;
     if (n <= 0) return { txt: "Sin existencias", poco: true };
     var poco = (p.alcanza_dias !== null && p.alcanza_dias !== undefined) ? p.alcanza_dias < 1 : n <= 3;
@@ -2190,6 +2191,12 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
     c.appendChild(h("p", { clase: "formula", texto: "Urgente: se acaba antes de que llegue el repartidor. Pedir: entra en el pedido normal para que alcance hasta la siguiente visita. La venta diaria usa los últimos " + plan.ventana_dias + " días." }));
   }
   function pintarRecibir(c) {
+    var pagoCon = "efectivo";
+    var pagoChips = h("div", { clase: "chips", role: "radiogroup", "aria-label": "¿Cómo le pagaste?" });
+    [["efectivo", "Le pagué con efectivo de la caja"], ["otro", "Transferencia u otra forma"]].forEach(function (op) {
+      pagoChips.appendChild(h("button", { type: "button", clase: "chip", role: "radio", "aria-checked": op[0] === pagoCon ? "true" : "false", texto: op[1],
+        onclick: function (e) { pagoCon = op[0]; pagoChips.querySelectorAll(".chip").forEach(function (b) { b.setAttribute("aria-checked", b === e.currentTarget ? "true" : "false"); }); } }));
+    });
     var plan = planSurtir, gr = grupos(plan);
     if (!provRecibir || gr.orden.indexOf(provRecibir) < 0) provRecibir = gr.orden[0];
     var chips = h("div", { clase: "chips", role: "radiogroup", "aria-label": "¿Qué repartidor llegó?" });
@@ -2246,7 +2253,7 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
       if (malo) { malo[1].setAttribute("aria-invalid", "true"); malo[1].focus(); errorEl.appendChild(h("div", { clase: "aviso aviso-rojo" }, icono("alerta"), h("span", { texto: malo[0] }))); return; }
       if (!items.length) { errorEl.appendChild(h("div", { clase: "aviso aviso-rojo" }, icono("alerta"), h("span", { texto: "Escribe cuántas piezas llegaron o toca «Llenar con lo pedido»." }))); return; }
       registrar.setAttribute("aria-busy", "true");
-      api("POST", "api/compras", { proveedor: provRecibir, items: items }).then(function (r) {
+      api("POST", "api/compras", { proveedor: provRecibir, items: items, pagado_con: pagoCon }).then(function (r) {
         toast("Llegó " + r.proveedor + ": " + dinero(r.monto) + " registrado como gasto del día. Existencias actualizadas.", { icono: "caja", ms: 6000 });
         planSurtir = null;
         cambiarModo("pedir");
@@ -2258,7 +2265,80 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
       });
     });
     c.appendChild(h("div", { clase: "tarjeta recibir-pie" }, errorEl,
+      pagoChips,
       h("div", { clase: "recibir-fila" }, h("div", { clase: "recibir-total" }, h("span", { clase: "etq", texto: "Total de la compra" }), totalEl), registrar)));
+  }
+
+  // ---------------------------------------------------------------- corte de caja
+  var RES_TXT = { cuadra: "Cuadra", faltan: "Faltan", sobran: "Sobran" };
+  function textoResultado(cr) { return cr.resultado === "cuadra" ? "Cuadra" : RES_TXT[cr.resultado] + " " + dinero(Math.abs(cr.diferencia)); }
+  function pintarPanelCorte(panel, fecha) {
+    vaciar(panel);
+    var cab = h("div", { style: "display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap" }, h("h2", { id: "t-corte", texto: "Corte de caja", style: "margin:0" }));
+    if (fecha === hoyLocal()) cab.appendChild(h("button", { type: "button", clase: "btn btn-primario", onclick: function () { abrirCorte(function () { pintarPanelCorte(panel, fecha); }); } }, icono("billete"), "Hacer corte de caja"));
+    panel.appendChild(cab);
+    var lista = h("ul", { clase: "top" }, h("li", null, h("span", { clase: "nota", texto: "Cargando…" })));
+    panel.appendChild(lista);
+    api("GET", "api/cortes?fecha=" + fecha).then(function (d) {
+      vaciar(lista);
+      if (!d.cortes.length) { lista.appendChild(h("li", null, h("span", { clase: "nota", texto: fecha === hoyLocal() ? "Aún no haces el corte de hoy. Cuenta el efectivo al cerrar y compáralo con lo que debería haber." : "Ese día no se hizo corte." }))); return; }
+      d.cortes.forEach(function (cr) {
+        var hora = new Date(cr.ts * 1000).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
+        lista.appendChild(h("li", null, h("span", { clase: "n", texto: textoResultado(cr), style: "color:" + (cr.resultado === "cuadra" ? "var(--verde)" : cr.resultado === "faltan" ? "var(--rojo)" : "var(--ambar)") }),
+          h("span", { clase: "g", texto: dinero(cr.contado) }), h("span", { clase: "u", texto: "A las " + hora + ". Debía haber " + dinero(cr.esperado) }), h("span", { clase: "u", style: "text-align:right", texto: "contado" })));
+      });
+    }).catch(function (e) { vaciar(lista).appendChild(h("li", null, h("span", { clase: "nota", texto: e.message }))); });
+  }
+  function abrirCorte(alGuardar) {
+    var obj = abrirCapa({ etiqueta: "t-hcorte", amplia: true });
+    obj.caja.appendChild(cabHoja("t-hcorte", "Corte de caja", obj));
+    var cuerpo = h("div", null, h("p", { clase: "nota", texto: "Cargando…" }));
+    obj.caja.appendChild(cuerpo);
+    api("GET", "api/cortes").then(function (d) {
+      vaciar(cuerpo);
+      function inp(v) { return h("input", { clase: "entrada-texto", type: "text", inputmode: "decimal", autocomplete: "off", value: v, style: "font-size:1.25rem" }); }
+      var fondo = inp(Number(d.fondo_sugerido) ? Number(d.fondo_sugerido).toFixed(2) : "");
+      var contado = inp("");
+      var esperadoEl = h("span", { clase: "cifra" }), res = h("div", { clase: "dio-resultado", "aria-live": "polite" });
+      var err = h("div", { role: "alert" });
+      var guardarBtn = h("button", { type: "button", clase: "btn btn-primario btn-lg btn-bloque", disabled: true }, icono("check"), "Guardar corte");
+      function n(i) { var t = String(i.value).trim().replace(",", "."); return t === "" ? null : Number(t); }
+      function pintar() {
+        var f = n(fondo) || 0, ct = n(contado);
+        var esp = Math.round((f + d.ventas_efectivo - d.compras_efectivo) * 100) / 100;
+        esperadoEl.textContent = dinero(esp);
+        vaciar(res);
+        guardarBtn.disabled = ct === null || isNaN(ct) || isNaN(f);
+        if (ct === null || isNaN(ct)) { res.appendChild(h("span", { clase: "pista", texto: "Cuenta billetes y monedas y escribe el total." })); return; }
+        var dif = Math.round((ct - esp) * 100) / 100;
+        if (dif === 0) res.appendChild(h("span", { clase: "cambio", texto: "Cuadra" }));
+        else res.appendChild(h("span", { clase: "faltan", style: dif < 0 ? "background:var(--rojo-fondo);color:var(--rojo)" : null }, icono("alerta"), (dif < 0 ? "Faltan " : "Sobran ") + dinero(Math.abs(dif))));
+      }
+      fondo.addEventListener("input", pintar); contado.addEventListener("input", pintar);
+      function asiento(txt, cifra, clase) { return h("div", { clase: "asiento " + (clase || "") }, h("span", { texto: txt }), cifra); }
+      cuerpo.appendChild(h("div", { clase: "ef dos-col" },
+        h("div", { clase: "ef-col" },
+          h("div", { clase: "campo" }, h("label", { "for": "c-fondo", texto: "¿Con cuánto abriste la caja?" }), fondo),
+          asiento("Ventas en efectivo de hoy", h("span", { clase: "cifra", texto: "+" + dinero(d.ventas_efectivo) })),
+          asiento("Pagos a proveedores con efectivo", h("span", { clase: "cifra", texto: "−" + dinero(d.compras_efectivo) }), "menos"),
+          asiento("Debería haber", esperadoEl, "final"),
+          d.simulado ? h("p", { clase: "nota", texto: "Este día tiene datos simulados de ejemplo." }) : null),
+        h("div", { clase: "ef-col" },
+          h("div", { clase: "campo" }, h("label", { "for": "c-contado", texto: "¿Cuánto hay en la caja?" }), contado),
+          res, err)));
+      fondo.id = "c-fondo"; contado.id = "c-contado";
+      guardarBtn.addEventListener("click", function () {
+        guardarBtn.setAttribute("aria-busy", "true"); vaciar(err);
+        api("POST", "api/cortes", { fondo: n(fondo) || 0, contado: n(contado) }).then(function (cr) {
+          obj.cerrar();
+          toast("Corte guardado: " + textoResultado(cr) + ".", { icono: cr.resultado === "cuadra" ? "check" : "alerta" });
+          if (alGuardar) alGuardar(cr);
+        }).catch(function (e) { guardarBtn.removeAttribute("aria-busy"); err.appendChild(h("div", { clase: "aviso aviso-rojo" }, icono("alerta"), h("span", { texto: e.message }))); });
+      });
+      obj.caja.appendChild(h("div", { clase: "hoja-pie" }, guardarBtn));
+      pintar();
+      enfocar(contado);
+    }).catch(function (e) { vaciar(cuerpo).appendChild(h("div", { clase: "aviso aviso-rojo" }, icono("alerta"), h("span", { texto: e.message }))); });
   }
 
   // ---------------------------------------------------------------- resumen
@@ -2327,6 +2407,9 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
     } else if (p) {
       deltaEl = h("span", { clase: "delta", texto: "Tu promedio: " + dinero(p.ganancia) });
     }
+    var panelCorte = h("section", { clase: "tarjeta panel", "aria-labelledby": "t-corte", style: "margin-top:12px" });
+    pintarPanelCorte(panelCorte, r.fecha);
+    setTimeout(function () { c.insertBefore(panelCorte, c.querySelector(".dos-col")); }, 0);
     var tablero = h("div", { clase: "tablero" }, estrella,
       kpi(r.fecha === hoy ? "Ganancia de hoy" : "Ganancia del día", dinero(r.ganancia_bruta), deltaEl),
       kpi("Ventas", dinero(r.ingresos), h("span", { clase: "delta", texto: r.ingresos ? pct(r.porcentaje_codi) + " con CoDi" : "Sin ventas" })),
@@ -2388,7 +2471,7 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
       cont.appendChild(h("div", { clase: "inv-fila" },
         h("span", { clase: "inv-nombre" }, h("span", { texto: p.nombre }), h("span", { clase: "etiqueta etiqueta-sim", texto: p.prueba ? "Prueba" : p.categoria })),
         h("span", { clase: "inv-datos" },
-          h("span", { clase: p.existencia <= 0 ? "bajo" : null, texto: "Quedan " + p.existencia }),
+          h("span", { clase: !p.servicio && p.existencia <= 0 ? "bajo" : null, texto: p.servicio ? "Servicio" : "Quedan " + p.existencia }),
           " · Precio " + dinero(p.precio) + " · Costo " + dinero(p.costo) + (m.mal ? " · ¡pierdes!" : "") + " · " + (p.codigo ? "Código " + p.codigo : "Sin código")),
         h("button", { type: "button", clase: "btn btn-secundario btn-chico", "aria-label": "Editar " + p.nombre, onclick: function () { formProducto(p, null); } }, icono("editar"), "Editar")));
     });
@@ -2419,6 +2502,10 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
     categoriasNegocio().forEach(function (c) { dlCat.appendChild(h("option", { value: c })); });
     var precio = num(p ? p.precio : null, true), costo = num(p ? p.costo : null, true);
     var exist = num(p ? p.existencia : 0, false);
+    var esServicio = h("input", { type: "checkbox", id: "pf-servicio", style: "width:22px;height:22px;flex:none;accent-color:var(--verde)" });
+    esServicio.checked = !!(p && p.servicio);
+    var cajaExist;
+    esServicio.addEventListener("change", function () { if (cajaExist) cajaExist.hidden = esServicio.checked; });
     var codigo = h("input", { clase: "entrada-texto", type: "text", inputmode: "numeric", autocomplete: "off", value: p ? (p.codigo || "") : (inicial.codigo || "") });
     var dl = h("datalist", { id: "lista-proveedores" });
     Object.keys(proveedores).sort().forEach(function (x) { dl.appendChild(h("option", { value: x })); });
@@ -2440,7 +2527,7 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
     var guardarBtn = h("button", { type: "button", clase: "btn btn-primario btn-lg btn-bloque" }, icono("check"), nuevo ? "Dar de alta" : "Guardar cambios");
     guardarBtn.addEventListener("click", function () {
       vaciar(err);
-      var datos = { nombre: nombre.value, categoria: cat.value.trim() || "Sin categoría", precio: leerNum(precio), costo: leerNum(costo),
+      var datos = { servicio: esServicio.checked, nombre: nombre.value, categoria: cat.value.trim() || "Sin categoría", precio: leerNum(precio), costo: leerNum(costo),
         existencia: leerNum(exist), codigo: codigo.value.trim(), proveedor: prov.value.trim() || "Sin proveedor",
         unidades_por_caja: leerNum(upc), dias_entre_visitas: leerNum(dias) };
       if (!datos.nombre.trim()) { err.appendChild(h("div", { clase: "aviso aviso-rojo" }, icono("alerta"), h("span", { texto: "Escribe el nombre del producto." }))); nombre.focus(); return; }
@@ -2466,7 +2553,8 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
       campo("pf-nombre", "Nombre", nombre),
       h("div", { clase: "dos" }, campo("pf-precio", "Precio de venta ($)", precio), campo("pf-costo", "Lo que te cuesta ($)", costo)),
       margen,
-      h("div", { clase: "dos" }, campo("pf-cat", "Categoría", cat, "Elige una o escribe una nueva."), campo("pf-exist", "Existencias", exist, nuevo ? "Cuántas hay hoy." : "Corrígelo si contaste otra cosa.")),
+      h("label", { "for": "pf-servicio", style: "display:flex;align-items:center;gap:10px;min-height:44px;font-weight:700;cursor:pointer" }, esServicio, "Es un servicio (corte, reparación, lavado…): no lleva existencias"),
+      h("div", { clase: "dos" }, campo("pf-cat", "Categoría", cat, "Elige una o escribe una nueva."), cajaExist = campo("pf-exist", "Existencias", exist, nuevo ? "Cuántas hay hoy." : "Corrígelo si contaste otra cosa.")),
       campo("pf-codigo", "Código de barras", filaCodigo, "Opcional. Escanéalo o escribe los números de abajo de las barras."),
       h("div", { clase: "dos" }, campo("pf-prov", "Proveedor", prov), campo("pf-upc", "Piezas por caja", upc)),
       campo("pf-dias", "Cada cuántos días viene el repartidor", dias),
@@ -2474,6 +2562,7 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
     filaCodigo.removeAttribute("id"); codigo.id = "pf-codigo";
     obj.caja.appendChild(h("div", { clase: "hoja-pie" }, guardarBtn));
     pintarMargen();
+    cajaExist.hidden = esServicio.checked;
     enfocar(nuevo && inicial.codigo ? nombre : (nuevo ? nombre : precio));
   }
   // ---------------------------------------------------------------- escáner: cámara del celular, conexión con la computadora y códigos nuevos

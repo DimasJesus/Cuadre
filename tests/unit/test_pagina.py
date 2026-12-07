@@ -31,3 +31,9 @@ def test_no_arma_html_con_datos(pagina):
 ])
 def test_controles_del_mostrador(pagina, texto):
     assert texto in pagina
+
+
+def test_pedido_por_whatsapp_solo_arma_el_texto(pagina):
+    # Abre WhatsApp con el mensaje escrito; el tendero elige el contacto y lo envía él.
+    assert '"https://wa.me/?text=" + encodeURIComponent(mensajePedido(lista))' in pagina
+    assert "Pedir por WhatsApp" in pagina and 'rel: "noopener"' in pagina

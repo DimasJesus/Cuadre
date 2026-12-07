@@ -913,7 +913,7 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
   // ---------------------------------------------------------------- capas (hojas y pantallas) con foco atrapado
   function enfocables(el) {
     return Array.prototype.filter.call(el.querySelectorAll(
-      "button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex='-1'])"),
+      "button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex='-1'])"),
       function (x) { return x.offsetParent !== null || x === document.activeElement; });
   }
   function abrirCapa(op) {
@@ -1055,6 +1055,10 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
   }
   document.querySelectorAll("[data-vista]").forEach(function (b) {
     b.addEventListener("click", function () { irA(b.getAttribute("data-vista"), { foco: true }); });
+  });
+  window.addEventListener("hashchange", function () {
+    var v = (location.hash || "").slice(1);
+    if (clave && v !== vista && ["vender", "surtir", "resumen", "mas"].indexOf(v) >= 0 && !pila.length) irA(v);
   });
   function irA(v, op) {
     op = op || {};

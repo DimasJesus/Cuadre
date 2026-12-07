@@ -17,11 +17,14 @@ Cuadre reutiliza piezas de **Cobrado**, otro proyecto mío que también se const
 
 - La lógica de negocio (`lambda/tienda.py`): ventas, aplicación atómica de pagos, existencias, resurtido por revisión periódica, compras como gasto y resumen del día.
 - La API del tendero (`lambda/api.py`) y el webhook (`lambda/webhook.py`).
-- La página del tendero (`lambda/pagina.html`): Vender, Surtir y Resumen.
+- La página del tendero (`lambda/pagina.html`): Vender, Surtir y Resumen. Rediseño completo del 7 dic 2026 (sistema de diseño propio, íconos SVG y logotipo dibujados para Cuadre).
 - El stack `CuadreStack`, el script de datos simulados y las pruebas del flujo completo.
 - La integración con la API de Pey (`/codi/qr` + webhook), que es nueva para este proyecto: tiene su propia API key, su propio webhook y su propia lógica de aplicación de pagos.
 
 ## Terceros
 
 - AWS CDK y boto3 (Apache 2.0) y moto (Apache 2.0, solo en pruebas).
+- Fuentes tipográficas incrustadas en la página (subconjunto latino, licencia SIL Open Font License 1.1, tomadas de los paquetes de npm de Fontsource):
+  - Bricolage Grotesque, Copyright 2022 The Bricolage Grotesque Project Authors.
+  - Atkinson Hyperlegible Next, Copyright 2020-2024 The Atkinson Hyperlegible Next Project Authors.
 - No se usa código de otras personas.

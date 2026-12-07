@@ -165,7 +165,7 @@ def _dia_guardado(t, fecha, ingresos, costo, ahorro, simulado=False, codi=0):
 
 def test_resumen_trae_acumulados_de_semana_y_mes(aws):
     t = aws["tabla"]
-    # El reloj es domingo 6 dic 2026: la semana empieza el lunes 30 nov (mes anterior).
+    # El reloj es domingo 6 dic 2026: los últimos 7 días empiezan el 30 nov (mes anterior).
     _dia_guardado(t, "2026-11-29", 1000, 800, 5)        # domingo anterior: fuera de semana y de mes
     _dia_guardado(t, "2026-11-30", 500, 400, 2)         # semana sí, mes no
     _dia_guardado(t, "2026-12-01", 300, 200, 1.5, simulado=True)

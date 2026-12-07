@@ -774,7 +774,7 @@ def resumen(t, fecha: str | None = None) -> dict:
     from boto3.dynamodb.conditions import Key
     fecha = fecha or fecha_local()
     f = date.fromisoformat(fecha)
-    inicio_semana = f - timedelta(days=f.weekday())          # lunes
+    inicio_semana = f - timedelta(days=6)                    # últimos 7 días, contando el consultado
     inicio_mes = f.replace(day=1)
     desde = min(f - timedelta(days=7), inicio_mes).isoformat()
     dias, inicio = {}, None

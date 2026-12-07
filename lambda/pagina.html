@@ -158,7 +158,7 @@ button { font: inherit; color: inherit; }
 }
 .libreta h2 { font-size: var(--t-20); margin-bottom: var(--e-3); }
 .asiento { display: flex; justify-content: space-between; gap: var(--e-4); padding: 10px 0; border-bottom: 1px solid var(--linea); }
-.asiento .cifra { font-size: var(--t-18); }
+.asiento .cifra { font-size: var(--t-18); white-space: nowrap; }
 .asiento.menos .cifra { color: var(--tinta-2); }
 .asiento.tarjeta-x .cifra { color: var(--rojo); }
 .asiento.final { border-bottom: 3px double var(--tinta); }
@@ -399,7 +399,7 @@ body.con-barra .principal { padding-bottom: calc(var(--alto-tab) + var(--alto-ba
 .qr-marco img { display: block; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; background: #fff; }
 .qr-falta { width: 100%; height: 100%; display: grid; place-items: center; background: var(--rojo-fondo); color: var(--rojo); border-radius: var(--r-2); padding: var(--e-4); font-weight: 700; }
 .anillo { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.anillo rect { fill: none; stroke-width: 5; }
+.anillo rect { fill: none; }
 .anillo .riel-anillo { stroke: var(--linea); }
 .anillo .avance { stroke: var(--verde); stroke-linecap: round; transition: stroke-dashoffset 1s linear; }
 .anillo.poco-tiempo .avance { stroke: var(--ambar); }
@@ -415,14 +415,13 @@ body.con-barra .principal { padding-bottom: calc(var(--alto-tab) + var(--alto-ba
 .pasos .num .ico { width: 22px; height: 22px; }
 .titular { font-size: var(--t-14); color: var(--tinta-2); }
 .titular strong { color: var(--tinta); }
-.estado-pago { display: flex; align-items: center; justify-content: center; gap: var(--e-2); font-weight: 700; min-height: 28px; }
+.estado-pago { display: flex; align-items: center; justify-content: center; gap: var(--e-2); font-weight: 700; min-height: 28px; font-size: var(--t-18); max-width: 440px; }
 .latido { width: 10px; height: 10px; border-radius: 50%; background: var(--verde); animation: latir 1.4s ease-in-out infinite; }
 .cliente-acciones { display: grid; gap: var(--e-2); width: 100%; max-width: 440px; }
 @media (min-width: 900px) and (orientation: landscape), (min-width: 1024px) {
   .cliente-cuerpo { grid-template-columns: auto minmax(300px, 440px); justify-content: center; align-items: center; gap: var(--e-7); text-align: left; }
   .cliente-info { justify-items: start; }
   .qr-marco { width: min(62vmin, 520px); }
-  .estado-pago { justify-content: flex-start; }
 }
 @media (max-height: 700px) { .qr-marco { width: min(58vmin, 400px); } .cliente-cuerpo { gap: var(--e-4); padding-top: var(--e-4); } }
 
@@ -440,11 +439,9 @@ body.con-barra .principal { padding-bottom: calc(var(--alto-tab) + var(--alto-ba
 .margen { width: 100%; max-width: 460px; background: #fff; color: var(--tinta); border-radius: var(--r-3); padding: var(--e-5); text-align: left; display: grid; gap: var(--e-3); animation: subir var(--d-3) var(--curva) 180ms both; }
 .margen .etq { color: var(--tinta-2); font-weight: 700; font-size: var(--t-14); }
 .ganaste { font-size: var(--t-36); line-height: 1; color: var(--verde); }
-.compara { display: grid; grid-template-columns: 1fr 1fr; gap: var(--e-2); }
-.compara > div { background: var(--papel); border-radius: var(--r-1); padding: 10px var(--e-3); }
-.compara .cifra { font-size: var(--t-22); display: block; }
-.compara .x .cifra { color: var(--rojo); text-decoration: line-through; text-decoration-thickness: 2px; }
-.compara .si .cifra { color: var(--verde); }
+.conservaste { display: flex; align-items: center; gap: var(--e-3); background: var(--verde-fondo); color: var(--verde); border-radius: var(--r-1); padding: var(--e-3) var(--e-4); font-weight: 700; }
+.conservaste .ico { width: 22px; height: 22px; }
+.conservaste .cifra { font-size: var(--t-22); }
 .pagado-acciones { width: 100%; max-width: 460px; display: grid; gap: var(--e-2); }
 .cierre { color: var(--verde-claro); font-size: var(--t-14); min-height: 21px; }
 @media (max-height: 820px) {
@@ -484,12 +481,14 @@ body.con-barra .principal { padding-bottom: calc(var(--alto-tab) + var(--alto-ba
 .paso .num-input { width: 72px; height: 44px; border: 0; border-left: 1px solid var(--linea); border-right: 1px solid var(--linea); text-align: center; font: 700 var(--t-18)/1 var(--f-texto); background: var(--superficie); color: var(--tinta); }
 .costo-campo { display: flex; align-items: center; gap: var(--e-2); font-size: var(--t-14); color: var(--tinta-2); }
 .costo-campo input { width: 96px; min-height: 44px; padding: 0 10px; text-align: right; font-size: var(--t-16); }
-.recibir-pie { position: sticky; bottom: calc(var(--alto-tab) + var(--inf)); z-index: 5; margin-top: var(--e-4); padding: var(--e-4); display: grid; gap: var(--e-3); box-shadow: var(--sombra-2); }
-.recibir-total { display: flex; justify-content: space-between; align-items: baseline; gap: var(--e-3); }
-.recibir-total .cifra { font-size: var(--t-28); }
-.recibir-botones { display: grid; grid-template-columns: 1fr; gap: var(--e-2); }
-@media (min-width: 600px) { .recibir-botones { grid-template-columns: auto 1fr; } }
-@media (min-width: 1024px) { .recibir-pie { bottom: var(--e-4); } .proveedores { max-width: 960px; } .surtir-cont { max-width: 960px; } }
+.recibir-ayuda { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--e-2) var(--e-4); margin-bottom: var(--e-3); }
+.recibir-ayuda .nota { max-width: 52ch; }
+.recibir-pie { position: sticky; bottom: calc(var(--alto-tab) + var(--inf) + var(--e-2)); z-index: 5; margin-top: var(--e-4); padding: var(--e-3) var(--e-3) var(--e-3) var(--e-4); display: grid; gap: var(--e-2); box-shadow: var(--sombra-2); }
+.recibir-fila { display: flex; align-items: center; justify-content: space-between; gap: var(--e-3); }
+.recibir-total { display: grid; }
+.recibir-total .etq { color: var(--tinta-2); }
+.recibir-total .cifra { font-size: var(--t-22); line-height: 1.1; white-space: nowrap; }
+@media (min-width: 1024px) { .recibir-pie { bottom: var(--e-4); } .surtir-cont { max-width: 960px; } }
 .esq-tarjeta { height: 180px; }
 
 /* ---------- resumen */
@@ -523,6 +522,7 @@ body.con-barra .principal { padding-bottom: calc(var(--alto-tab) + var(--alto-ba
 .col .barra { width: 100%; max-width: 44px; min-height: 3px; border-radius: 6px 6px 0 0; background: var(--verde-claro); }
 .col.actual .barra { background: var(--verde); }
 .col.actual .valor { color: var(--tinta); }
+@media (max-width: 599px) { .col:not(.actual) .valor { visibility: hidden; } }
 .col.sim .barra { background: repeating-linear-gradient(135deg, var(--verde-claro) 0 4px, #EAF4F0 4px 8px); }
 .col.sim.actual .barra { background: repeating-linear-gradient(135deg, var(--verde) 0 4px, #3E8A77 4px 8px); }
 .dias-grafica { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin-top: 6px; text-align: center; font-size: var(--t-12); color: var(--tinta-2); }
@@ -544,6 +544,7 @@ body.con-barra .principal { padding-bottom: calc(var(--alto-tab) + var(--alto-ba
   .dos-col { grid-template-columns: 3fr 2fr; }
 }
 @media (min-width: 1024px) { .resumen-cont { max-width: 1120px; } .estrella { padding: var(--e-6); } }
+@media (min-width: 1440px) { .resumen-cont, .surtir-cont, #v-mas > * { margin-left: auto; margin-right: auto; } #v-mas > .vista-cab, #v-mas > .lista-mas, #v-mas > .mas-nota { max-width: 960px; } }
 
 /* ---------- más */
 .lista-mas { display: grid; max-width: 640px; }
@@ -1465,8 +1466,8 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
     Object.keys(copia).forEach(function (id) { actualizarTarjeta(id, false); });
     pintarCuenta();
     cargarCatalogo();
-    var partes = ["Venta " + v.numero, dinero(v.total)];
-    if (v.cambio) partes.push("cambio " + dinero(v.cambio));
+    var partes = ["Venta " + v.numero];
+    partes.push(v.cambio ? "cambio " + dinero(v.cambio) : dinero(v.total));
     partes.push("ganaste " + dinero(v.ganancia));
     toast(partes.join(" · "), { ms: 5000, accion: { texto: "Deshacer", fn: function () { deshacerEfectivo(v, copia); } } });
     vibrar(30);
@@ -1501,11 +1502,11 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
 
   function anilloSVG() {
     var s = document.createElementNS(NS, "svg");
-    s.setAttribute("class", "anillo"); s.setAttribute("viewBox", "0 0 100 100"); s.setAttribute("aria-hidden", "true"); s.setAttribute("preserveAspectRatio", "none");
+    s.setAttribute("class", "anillo"); s.setAttribute("viewBox", "0 0 100 100"); s.setAttribute("aria-hidden", "true");
     function r(clase) {
       var x = document.createElementNS(NS, "rect");
       x.setAttribute("x", "1.5"); x.setAttribute("y", "1.5"); x.setAttribute("width", "97"); x.setAttribute("height", "97");
-      x.setAttribute("rx", "7"); x.setAttribute("pathLength", "100"); x.setAttribute("class", clase); x.setAttribute("vector-effect", "non-scaling-stroke");
+      x.setAttribute("rx", "7"); x.setAttribute("pathLength", "100"); x.setAttribute("class", clase); x.setAttribute("stroke-width", "1.3");
       s.appendChild(x); return x;
     }
     r("riel-anillo");
@@ -1568,14 +1569,14 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
     caja.appendChild(h("div", { clase: "cliente" },
       h("div", { clase: "cliente-sup" }, h("span", { clase: "nota", texto: "Venta " + v.numero + " · cobro con CoDi" }), cancelar),
       h("div", { clase: "cliente-cuerpo" },
-        h("div", { clase: "qr-zona" }, marco, h("p", { clase: "vence" }, icono("reloj"), venceEl)),
+        h("div", { clase: "qr-zona" }, marco, estado, h("p", { clase: "vence" }, icono("reloj"), venceEl)),
         h("div", { clase: "cliente-info" },
           h("p", { clase: "cliente-tienda" }, "Paga a ", h("strong", { texto: COMERCIO })),
           h("p", { clase: "cliente-monto cifra", id: "t-cliente", texto: dinero(v.total) }),
           pasos,
           TITULAR ? h("p", { clase: "titular" }, "En tu banco aparecerá como ", h("strong", { texto: TITULAR })) : null,
-          h("p", { clase: "titular", texto: "Concepto: " + v.concepto }),
-          estado, avisoExtra, acciones))));
+          h("p", { clase: "titular", texto: "Concepto en tu banco: " + v.concepto }),
+          avisoExtra, acciones))));
 
     var inicio = Date.now(), vencioEn = null, terminado = false;
     function tick() {
@@ -1637,10 +1638,9 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
       h("p", { clase: "etq", texto: "Ganaste en esta venta" }),
       h("p", { clase: "ganaste cifra", texto: dinero(v.ganancia) }));
     if (Number(v.comision_tarjeta) >= 0.01) {
-      margen.appendChild(h("div", { clase: "compara" },
-        h("div", { clase: "si" }, h("span", { clase: "etq", texto: "Con CoDi" }), h("span", { clase: "cifra", texto: dinero(v.ganancia) })),
-        h("div", { clase: "x" }, h("span", { clase: "etq", texto: "Con tarjeta" }), h("span", { clase: "cifra", texto: dinero(v.ganancia_con_tarjeta) }))));
-      margen.appendChild(h("p", { clase: "nota", texto: "La terminal se habría llevado " + dinero(v.comision_tarjeta) + " (" + COMISION + " % + IVA, tarifa de referencia)." }));
+      margen.appendChild(h("div", { clase: "conservaste" }, icono("check"),
+        h("span", null, "Conservaste ", h("strong", { clase: "cifra", texto: dinero(v.comision_tarjeta) }), " que se habría llevado la terminal")));
+      margen.appendChild(h("p", { clase: "nota", texto: "Con tarjeta te habrían quedado " + dinero(v.ganancia_con_tarjeta) + ". Tarifa de referencia: " + COMISION + " % + IVA." }));
     }
     (v.alertas_resurtido || []).forEach(function (a) {
       var pide = a.cajas_sugeridas ? "Pide " + plural(a.cajas_sugeridas, "caja", "cajas") + " (" + a.unidades_sugeridas + ")." : "";
@@ -1699,10 +1699,11 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
     return "bien";
   }
   var NIVEL_TXT = { urgente: "Urgente", pedir: "Pedir", bien: "Bien" };
+  function unidades(p, n) { return /\(kg\)/i.test(p.nombre) ? n + " kg" : plural(n, "pieza", "piezas"); }
   function textoPedido(p) {
     if (!p.cajas_sugeridas) return "No hace falta pedir";
     if (p.unidades_por_caja > 1) return "Pide " + plural(p.cajas_sugeridas, "caja", "cajas") + " (" + p.unidades_sugeridas + ")";
-    return "Pide " + plural(p.unidades_sugeridas, "pieza", "piezas");
+    return "Pide " + unidades(p, p.unidades_sugeridas);
   }
   function cuandoAlcanza(p, hoy) {
     if (p.alcanza_dias === null || p.alcanza_dias === undefined) return null;
@@ -1711,7 +1712,7 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
     if (n === 1) return "Te alcanza hasta mañana";
     if (n < 7) return "Te alcanza hasta el " + nombreDia(sumarDias(hoy, n));
     if (n < 14) return "Te alcanza para " + n + " días";
-    return "Te alcanza para más de dos semanas";
+    return "Te alcanza para unas " + Math.floor(n / 7) + " semanas";
   }
   function cuandoViene(d, hoy) {
     if (d === 0) return "el repartidor viene hoy";
@@ -1720,10 +1721,12 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
     return "el repartidor viene en " + d + " días";
   }
   function frase(p, hoy) {
-    var a = cuandoAlcanza(p, hoy), v = cuandoViene(p.dias_hasta_visita, hoy);
-    if (a) return a + " y " + v + ".";
-    var sin = p.dias_historial ? "No se ha vendido en los últimos días" : "Aún no hay ventas para calcular";
-    return sin + "; " + v + ".";
+    var a = cuandoAlcanza(p, hoy), v = cuandoViene(p.dias_hasta_visita, hoy), n = nivel(p);
+    var siguiente = diaCorto(sumarDias(hoy, p.dias_hasta_visita + p.dias_entre_visitas));
+    if (!a) return (p.dias_historial ? "No se ha vendido en los últimos días" : "Aún no hay ventas para calcular") + "; " + v + ".";
+    if (n === "urgente") return a + " y " + v + ".";
+    if (n === "pedir") return a + " y " + v + ". Pide para que te alcance hasta su visita del " + siguiente + ".";
+    return a + ": te alcanza hasta su visita del " + siguiente + ".";
   }
   function cabVisita(d, hoy) {
     var f = diaCorto(sumarDias(hoy, d));
@@ -1756,7 +1759,7 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
       var pe = g[k].filter(function (p) { return nivel(p) === "pedir"; }).length;
       return u * 100 + pe;
     }
-    orden.sort(function (a, b) { return (peso(b) - peso(a)) || a.localeCompare(b, "es"); });
+    orden.sort(function (a, b) { return (g[a][0].dias_hasta_visita - g[b][0].dias_hasta_visita) || (peso(b) - peso(a)) || a.localeCompare(b, "es"); });
     return { g: g, orden: orden };
   }
   function cambiarModo(m, prov) {
@@ -1810,7 +1813,7 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
           h("button", { type: "button", clase: "btn btn-secundario btn-chico", onclick: function () { cambiarModo("recibir", prov); } }, icono("caja"), "Llegó el repartidor")));
       lista.forEach(function (p) {
         var n = nivel(p);
-        var calc = "Vendes unas " + p.demanda_diaria + " piezas al día (promedio de " + (p.dias_historial || 0) + " días). Hoy quedan " + p.existencia +
+        var calc = "Vendes unas " + unidades(p, p.demanda_diaria) + " al día (promedio de " + (p.dias_historial || 0) + " días). Hoy quedan " + p.existencia +
           "; cuando llegue el repartidor quedarán unas " + p.quedaran_en_visita + ". Se pide para cubrir " + p.dias_entre_visitas +
           " días hasta su siguiente visita más " + plan.colchon_dias + " de colchón, en cajas completas de " + p.unidades_por_caja + ".";
         tarjeta.appendChild(h("div", { clase: "pedido " + n },
@@ -1832,12 +1835,14 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
       chips.appendChild(h("button", { type: "button", clase: "chip", role: "radio", "aria-checked": prov === provRecibir ? "true" : "false", texto: prov,
         onclick: function () { provRecibir = prov; pintarSurtir(); } }));
     });
+    var llenar = h("button", { type: "button", clase: "btn btn-secundario btn-chico" }, icono("lista"), "Llenar con lo pedido");
     c.appendChild(h("div", { clase: "recibir-prov" }, h("p", { clase: "etq", style: "margin-bottom:8px", texto: "¿Qué repartidor llegó?" }), chips));
+    c.appendChild(h("div", { clase: "recibir-ayuda" }, h("p", { clase: "nota", texto: "Escribe lo que llegó de verdad. Se guarda como gasto del día y suma a tus existencias." }), llenar));
     var lista = gr.g[provRecibir];
     var estado = {};
     var totalEl = h("span", { clase: "cifra", texto: dinero(0) });
     var errorEl = h("div", { role: "alert" });
-    var registrar = h("button", { type: "button", clase: "btn btn-primario btn-lg btn-bloque" }, icono("check"), "Registrar lo que llegó");
+    var registrar = h("button", { type: "button", clase: "btn btn-primario btn-lg" }, icono("check"), "Registrar compra");
     function recalcular() {
       var s = 0;
       lista.forEach(function (p) { var e = estado[p.id]; s += (parseInt(e.cant.value, 10) || 0) * (parseFloat(e.costo.value) || 0); });
@@ -1858,13 +1863,13 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
             inp,
             h("button", { type: "button", "aria-label": "Una pieza más de " + p.nombre, onclick: function () { mover(1); } }, icono("suma"))),
           p.unidades_por_caja > 1 ? h("button", { type: "button", clase: "btn btn-fantasma btn-chico", onclick: function () { mover(p.unidades_por_caja); } }, icono("suma"), "1 caja (" + p.unidades_por_caja + ")") : null,
-          h("label", { clase: "costo-campo" }, "Costo c/u", costo))));
+          h("label", { clase: "costo-campo" }, "Costo c/u $", costo))));
     });
     c.appendChild(tarjeta);
-    var llegoPedido = h("button", { type: "button", clase: "btn btn-secundario btn-lg", onclick: function () {
+    llenar.addEventListener("click", function () {
       lista.forEach(function (p) { estado[p.id].cant.value = p.unidades_sugeridas ? String(p.unidades_sugeridas) : ""; });
       recalcular();
-    } }, icono("lista"), "Llegó lo pedido");
+    });
     registrar.addEventListener("click", function () {
       vaciar(errorEl);
       var items = [], malo = null;
@@ -1877,7 +1882,7 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
         if (parseInt(n, 10) > 0) items.push({ id: p.id, cantidad: parseInt(n, 10), costo_unitario: Math.round(cs * 100) / 100 });
       });
       if (malo) { malo[1].setAttribute("aria-invalid", "true"); malo[1].focus(); errorEl.appendChild(h("div", { clase: "aviso aviso-rojo" }, icono("alerta"), h("span", { texto: malo[0] }))); return; }
-      if (!items.length) { errorEl.appendChild(h("div", { clase: "aviso aviso-rojo" }, icono("alerta"), h("span", { texto: "Escribe cuántas piezas llegaron o toca «Llegó lo pedido»." }))); return; }
+      if (!items.length) { errorEl.appendChild(h("div", { clase: "aviso aviso-rojo" }, icono("alerta"), h("span", { texto: "Escribe cuántas piezas llegaron o toca «Llenar con lo pedido»." }))); return; }
       registrar.setAttribute("aria-busy", "true");
       api("POST", "api/compras", { proveedor: provRecibir, items: items }).then(function (r) {
         toast("Llegó " + r.proveedor + ": " + dinero(r.monto) + " registrado como gasto del día. Existencias actualizadas.", { icono: "caja", ms: 6000 });
@@ -1890,11 +1895,8 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
         errorEl.appendChild(h("div", { clase: "aviso aviso-rojo" }, icono("alerta"), h("span", { texto: e.message })));
       });
     });
-    c.appendChild(h("div", { clase: "tarjeta recibir-pie" },
-      h("div", { clase: "recibir-total" }, h("span", { clase: "etq", texto: "Total de la compra" }), totalEl),
-      errorEl,
-      h("div", { clase: "recibir-botones" }, llegoPedido, registrar),
-      h("p", { clase: "nota", texto: "Se guarda como gasto del día y suma a tus existencias." })));
+    c.appendChild(h("div", { clase: "tarjeta recibir-pie" }, errorEl,
+      h("div", { clase: "recibir-fila" }, h("div", { clase: "recibir-total" }, h("span", { clase: "etq", texto: "Total de la compra" }), totalEl), registrar)));
   }
 
   // ---------------------------------------------------------------- resumen
@@ -1950,7 +1952,7 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
       h("p", { clase: "cifra", texto: dinero(mes.ahorro_comisiones) }),
       h("p", { clase: "sub", texto: "que se habría llevado una terminal de tarjeta. Tarifa de referencia: " + r.comision_referencia + " % + IVA." }),
       h("div", { clase: "pie-e" },
-        h("span", null, (mismoMes && r.fecha === hoy ? "Esta semana " : "Esa semana "), h("strong", { texto: dinero(sem.ahorro_comisiones) })),
+        h("span", null, "Últimos 7 días" + (sem.desde ? " (" + diaCorto(sem.desde).slice(4) + "–" + diaCorto(r.fecha).slice(4) + ") " : " "), h("strong", { texto: dinero(sem.ahorro_comisiones) })),
         h("span", null, "Ganancia del mes ", h("strong", { texto: dinero(mes.ganancia) })),
         mes.simulado ? h("span", { clase: "etiqueta etiqueta-blanca", texto: "Incluye días simulados" }) : null));
     var deltaEl = null, p = r.promedio_7d;

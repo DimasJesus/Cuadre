@@ -746,7 +746,17 @@ def plan_resurtido(t, hoy: str | None = None) -> dict:
             "costo_estimado": dinero(Decimal(p["costo"]) * cajas * upc), "riesgo": riesgo,
         }))
     lista.sort(key=lambda x: (not x["riesgo"], x["proveedor"] or "", x["nombre"]))
-    return {"fecha": hoy, "colchon_dias": colchon, "ventana_dias": ventana_dias(), "productos": lista}
+    return {"fecha": hoy, "colchon_dias": colchon, "ventana_dias": ventana_dias(), "productos": lista,
+            "simulado": _ventana_con_simulados(t, h)}
+
+
+def _ventana_con_simulados(t, h: date) -> bool:
+    """¿Algún día de la ventana del pronóstico viene del historial de ejemplo?"""
+    from boto3.dynamodb.conditions import Key
+    desde = (h - timedelta(days=ventana_dias())).isoformat()
+    ayer = (h - timedelta(days=1)).isoformat()
+    r = t.query(KeyConditionExpression=Key("pk").eq("DIA") & Key("sk").between(desde, ayer))
+    return any(bool(i.get("simulado", False)) for i in r.get("Items", []))
 
 
 def alertas_para(t, ids: list[str], hoy: str | None = None) -> list[dict]:

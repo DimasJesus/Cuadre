@@ -241,6 +241,16 @@ def test_categoria_valida_se_guarda(aws):
     assert "categoria" not in t.get_item(Key={"pk": "PROD", "sk": "x2"})["Item"]
 
 
+def test_surtir_avisa_si_el_pronostico_usa_dias_simulados(aws):
+    t = aws["tabla"]
+    assert cuerpo(api.handler(evento("GET", "/api/surtir"), None))["simulado"] is False
+    _dia_guardado(t, "2026-12-03", 100, 80, 0, simulado=True)
+    assert cuerpo(api.handler(evento("GET", "/api/surtir"), None))["simulado"] is True
+    _dia_guardado(t, "2026-11-01", 100, 80, 0, simulado=True)  # fuera de la ventana: no cuenta
+    t.delete_item(Key={"pk": "DIA", "sk": "2026-12-03"})
+    assert cuerpo(api.handler(evento("GET", "/api/surtir"), None))["simulado"] is False
+
+
 # ------------------------------------------------------------ página
 
 def test_csp_permite_fuentes_incrustadas_y_nada_externo(aws):

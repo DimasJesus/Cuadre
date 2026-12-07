@@ -31,6 +31,7 @@ class FakePey:
         self.peticiones = []
         self.falla = falla
         self.n = 0
+        self.pagados = {}  # {qr_id o transaction_id: [{"id": tx, "amount": monto}]}
 
     def __call__(self, req, timeout=None):
         datos = json.loads(req.data or b"{}")
@@ -38,6 +39,16 @@ class FakePey:
         if self.falla:
             raise urllib.error.HTTPError(req.full_url, self.falla, "error", {},
                                          io.BytesIO(b'{"error":{"type":"INTERNAL","message":"falla"}}'))
+        if req.get_method() == "GET":
+            # Consulta de estado: lo que la prueba haya marcado como pagado en self.pagados.
+            if "/transaction/codi/qr/" in req.full_url:
+                qr = req.full_url.rsplit("/", 1)[1]
+                return _Resp({"items": [dict(x, status="PAID") for x in self.pagados.get(qr, [])],
+                              "nextToken": None})
+            tx = req.full_url.rsplit("/", 1)[1]
+            if tx in self.pagados:
+                return _Resp(dict(self.pagados[tx][0], status="PAID"))
+            return _Resp({"id": tx, "status": "PENDING", "amount": 1})
         self.n += 1
         if req.full_url.endswith("/codi/pn"):
             return _Resp({"transactionId": f"PN{self.n:04d}", "codiId": f"CODI{self.n:04d}"})

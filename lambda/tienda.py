@@ -503,9 +503,11 @@ def guardar_pn(t, venta_id: str, transaction_id: str, vence_pn: int) -> dict | N
     try:
         r = t.update_item(
             Key={"pk": f"VENTA#{venta_id}", "sk": "V"},
-            UpdateExpression="SET pn_vence = :pv, vence = if_not_exists(vence, :v) ADD envios_pn :uno",
+            UpdateExpression=("SET pn_vence = :pv, vence = if_not_exists(vence, :v), "
+                              "pn_tx = list_append(if_not_exists(pn_tx, :vacia), :tx) ADD envios_pn :uno"),
             ConditionExpression="estado = :p",
-            ExpressionAttributeValues={":pv": vence_pn, ":v": vence_pn + 30, ":uno": 1, ":p": "pendiente"},
+            ExpressionAttributeValues={":pv": vence_pn, ":v": vence_pn + 30, ":uno": 1, ":p": "pendiente",
+                                       ":tx": [transaction_id], ":vacia": []},
             ReturnValues="ALL_NEW")
         venta = r["Attributes"]
     except ClientError as e:
@@ -727,6 +729,55 @@ def registrar_pago_codi(t, venta_id: str | None, pago: dict) -> str:
             # La venta cambió de estado mientras tanto (otro pago llegó primero): pago extra.
             return _pago_extra(t, put_pago, obtener_venta(t, venta_id))
         raise  # otro problema (p. ej. se borró un producto): que pey reintente y quede en el log
+
+
+VERIFICAR_TRAS = 20      # s sin aviso de pago antes de preguntarle a Pey
+VERIFICAR_CADA = 15      # s entre consultas de la misma venta
+VERIFICAR_HASTA = 600    # s después de vencida que todavía se consulta
+
+
+def toca_verificar(venta: dict, ts: int | None = None) -> bool:
+    """¿Conviene preguntarle a Pey por esta venta CoDi? Solo si sigue esperando pago."""
+    ts = ahora() if ts is None else ts
+    if venta.get("metodo") != "codi" or venta.get("estado") not in ESTADOS_COBRABLES:
+        return False
+    if not (venta.get("qr_id") or venta.get("pn_tx")):
+        return False
+    if ts - int(venta.get("creada", ts)) < VERIFICAR_TRAS:
+        return False
+    if venta.get("estado") == "vencida" and ts - int(venta.get("vence", ts)) > VERIFICAR_HASTA:
+        return False
+    return ts - int(venta.get("verificada_en", 0)) >= VERIFICAR_CADA
+
+
+def verificar_con_pey(t, venta: dict, cliente) -> str | None:
+    """Respaldo del webhook: consulta a Pey los cobros de la venta y aplica lo pagado.
+
+    Usa registrar_pago_codi, así que valen las mismas garantías (una sola vez por transacción,
+    monto distinto -> revisar_monto). Reserva la consulta con una condición para que dos
+    pestañas no consulten a la vez. Regresa el resultado del último pago aplicado o None."""
+    from botocore.exceptions import ClientError
+    import pey_client
+    ts = ahora()
+    try:
+        t.update_item(Key={"pk": venta["pk"], "sk": "V"}, UpdateExpression="SET verificada_en = :ts",
+                      ConditionExpression="(attribute_not_exists(verificada_en) OR verificada_en <= :antes) AND estado IN (:p, :v)",
+                      ExpressionAttributeValues={":ts": ts, ":antes": ts - VERIFICAR_CADA,
+                                                 ":p": "pendiente", ":v": "vencida"})
+    except ClientError as e:
+        if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
+            raise
+        return None
+    venta_id = venta["pk"].split("#", 1)[1]
+    pagos = []
+    if venta.get("qr_id"):
+        pagos += [pey_client.pago_desde_consulta(x, "qr", venta["qr_id"]) for x in cliente.pagos_qr(venta["qr_id"])]
+    for tx_id in venta.get("pn_tx") or []:
+        pagos.append(pey_client.pago_desde_consulta(cliente.transaccion(tx_id), "pn"))
+    resultado = None
+    for pago in filter(None, pagos):
+        resultado = registrar_pago_codi(t, venta_id, pago)
+    return resultado
 
 
 def _alerta_dia(t, fecha: str) -> dict:

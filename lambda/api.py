@@ -160,6 +160,19 @@ def _cobro_celular(event, t, venta: dict) -> dict:
     return json_resp(200, _con_alertas(t, actual or tienda.obtener_venta(t, venta_id)))
 
 
+def _verificar(t, venta: dict) -> None:
+    """Si el aviso de Pey tarda, se le pregunta directo. Un fallo aquí no rompe la consulta."""
+    try:
+        cliente = _cliente_pey()
+        rapido = pey_client.PeyClient(cliente._api_key, base_url=cliente._base_url, timeout=3.0,
+                                      opener=cliente._open)  # que la consulta nunca agote la Lambda
+        resultado = tienda.verificar_con_pey(t, venta, rapido)
+        if resultado:
+            log(msg="pago encontrado por consulta", venta=venta["pk"], resultado=resultado)
+    except (pey_client.PeyError, ValueError) as e:
+        log(msg="consulta a pey falló", venta=venta["pk"], error=str(e))
+
+
 def _con_alertas(t, venta: dict) -> dict:
     vista = tienda.vista_venta(venta)
     if venta["estado"] == "pagada":
@@ -199,7 +212,11 @@ def handler(event, context):
             if venta is None:
                 return json_resp(404, {"error": "Venta no encontrada."})
             if metodo == "GET" and recurso == "/api/ventas/{id}":
-                return json_resp(200, _con_alertas(t, tienda.vencer_si_toca(t, venta)))
+                venta = tienda.vencer_si_toca(t, venta)
+                if tienda.toca_verificar(venta):
+                    _verificar(t, venta)
+                    venta = tienda.obtener_venta(t, venta_id)
+                return json_resp(200, _con_alertas(t, venta))
             if metodo == "POST" and recurso == "/api/ventas/{id}/cancelar":
                 return json_resp(200, tienda.vista_venta(tienda.cancelar_venta(t, venta_id)))
             if metodo == "POST" and recurso == "/api/ventas/{id}/celular":

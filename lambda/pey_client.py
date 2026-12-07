@@ -22,6 +22,7 @@ LARGO_MAX_CONCEPTO = 40  # el QR acepta máximo 40 caracteres; usamos lo mismo e
 EVENTO_PN = "codi.pn.payment_received"
 EVENTO_QR = "codi.qr.payment_received"
 EVENTOS_PAGO = {EVENTO_PN: "pn", EVENTO_QR: "qr"}
+_ID_PEY = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 _TELEFONO = re.compile(r"^[0-9]{10}$")
 _NUM_REF = re.compile(r"^[0-9]{1,7}$")
@@ -83,10 +84,16 @@ class PeyClient:
         self._open = opener or urllib.request.urlopen  # reemplazable en pruebas
 
     def _post(self, ruta: str, payload: dict) -> dict:
+        return self._llamar("POST", ruta, payload)
+
+    def _get(self, ruta: str) -> dict:
+        return self._llamar("GET", ruta)
+
+    def _llamar(self, metodo: str, ruta: str, payload: dict | None = None) -> dict:
         req = urllib.request.Request(
             self._base_url + ruta,
-            data=json.dumps(payload).encode("utf-8"),
-            method="POST",
+            data=json.dumps(payload).encode("utf-8") if payload is not None else None,
+            method=metodo,
             headers={
                 "Authorization": f"Bearer {self._api_key}",
                 "Content-Type": "application/json",
@@ -148,6 +155,39 @@ class PeyClient:
         if not r.get("id"):
             raise PeyError("pey no regresó el id del QR")
         return {"id": r["id"], "qrString": r.get("qrString"), "qrImage": r.get("qrImage")}
+
+
+    # --- Consulta de estado (respaldo por si el webhook no llega) ---
+
+    def pagos_qr(self, qr_id: str) -> list[dict]:
+        """Transacciones PAGADAS de un QR CoDi (GET /transaction/codi/qr/{id})."""
+        if not _ID_PEY.match(qr_id or ""):
+            raise ValueError("id de QR inválido")
+        r = self._get(f"/transaction/codi/qr/{qr_id}")
+        items = r.get("items") or r.get("transactions") or r.get("data") or []
+        return [x for x in items if isinstance(x, dict) and x.get("status") == "PAID"]
+
+    def transaccion(self, tx_id: str) -> dict:
+        """Una transacción por id (GET /transaction/{id}); sirve para el cobro al celular."""
+        if not _ID_PEY.match(tx_id or ""):
+            raise ValueError("id de transacción inválido")
+        return self._get(f"/transaction/{tx_id}")
+
+
+def pago_desde_consulta(tx: dict, tipo: str, codi_qr_id: str | None = None) -> dict | None:
+    """Convierte una transacción PAID consultada a Pey al mismo formato que el aviso del webhook.
+
+    El id es el mismo transactionId del webhook, así que PAGO#<id> evita aplicarlo dos veces
+    llegue primero el aviso o la consulta."""
+    if not isinstance(tx, dict) or tx.get("status") != "PAID" or not tx.get("id"):
+        return None
+    try:
+        monto = Decimal(str(tx.get("amount")))
+        monto = monto.quantize(Decimal("0.01")) if monto.is_finite() and monto > 0 else None
+    except Exception:
+        monto = None
+    return {"tipo": tipo, "evento": f"consulta.{tipo}", "transaction_id": str(tx["id"]),
+            "codi_qr_id": codi_qr_id, "monto": monto, "fecha_pago": tx.get("datePaid")}
 
 
 # --- Lectura de webhooks: SOLO extraemos lo necesario ---

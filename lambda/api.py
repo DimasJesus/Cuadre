@@ -76,7 +76,7 @@ def _pagina() -> dict:
             "Referrer-Policy": "no-referrer",
             "X-Frame-Options": "DENY",
             "Content-Security-Policy": ("default-src 'none'; script-src 'unsafe-inline'; "
-                                        "style-src 'unsafe-inline'; img-src data:; font-src data:; "
+                                        "style-src 'unsafe-inline'; img-src data:; font-src data:; media-src mediastream: blob:; "
                                         "connect-src 'self'; base-uri 'none'; form-action 'none'"),
         },
         "body": cuerpo,

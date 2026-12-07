@@ -231,6 +231,29 @@ body.con-barra .principal { padding-bottom: calc(var(--alto-tab) + var(--alto-ba
 .buscador .entrada-texto { padding-left: 48px; padding-right: 48px; min-height: 52px; font-size: var(--t-18); border-radius: var(--r-2); }
 .buscador .entrada-texto::-webkit-search-cancel-button { display: none; }
 .buscador .btn-icono { position: absolute; right: 4px; top: 4px; }
+.buscador-fila { display: flex; gap: var(--e-2); align-items: stretch; }
+.buscador-fila .buscador { flex: 1 1 auto; min-width: 0; }
+.buscador-fila > .btn { min-height: 52px; border-radius: var(--r-2); }
+.btn-solo-ico { width: 52px; padding: 0; }
+.escaner-estado { display: flex; align-items: center; gap: var(--e-3); margin-top: var(--e-3); padding: var(--e-2) var(--e-2) var(--e-2) var(--e-4); border-radius: var(--r-2); background: var(--verde-fondo); color: var(--verde); font-weight: 700; font-size: var(--t-14); }
+.escaner-estado.off { background: var(--ambar-fondo); color: var(--ambar); }
+.escaner-estado .txt { flex: 1; min-width: 0; }
+.escaner-estado .btn { color: inherit; }
+.codigo-vinculo { font-family: var(--f-display); font-weight: 700; font-size: clamp(3rem, 12vw, 4.5rem); letter-spacing: .08em; text-align: center; margin: var(--e-3) 0; }
+.camara-caja { position: relative; width: 100%; aspect-ratio: 4 / 3; max-height: 52dvh; background: var(--tinta); border-radius: var(--r-2); overflow: hidden; }
+.camara-caja video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.camara-caja .mira { position: absolute; left: 12%; right: 12%; top: 38%; bottom: 38%; border: 3px solid #fff; border-radius: var(--r-1); box-shadow: 0 0 0 9999px rgba(0, 0, 0, .35); }
+.camara-aviso { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--e-4); color: #fff; text-align: center; }
+.lecturas { list-style: none; margin: var(--e-3) 0 0; padding: 0; display: grid; gap: 6px; }
+.lecturas li { display: flex; align-items: center; gap: var(--e-2); font-size: var(--t-14); padding: 8px var(--e-3); border-radius: var(--r-1); background: var(--papel); }
+.lecturas li .ico { width: 18px; height: 18px; color: var(--verde); }
+.lecturas li.nuevo .ico { color: var(--ambar); }
+.manual { display: flex; gap: var(--e-2); margin-top: var(--e-3); }
+.manual input { flex: 1; min-width: 0; }
+.lista-elegir { list-style: none; margin: var(--e-3) 0 0; padding: 0; max-height: 46dvh; overflow-y: auto; display: grid; gap: 6px; }
+.lista-elegir button { width: 100%; min-height: 48px; display: flex; justify-content: space-between; align-items: center; gap: var(--e-3); padding: 0 var(--e-4); border: 1px solid var(--linea); border-radius: var(--r-1); background: var(--superficie); text-align: left; cursor: pointer; font-weight: 700; }
+.lista-elegir button:hover { border-color: var(--tinta); }
+.lista-elegir .nota { font-weight: 400; }
 .filtros { margin: var(--e-3) calc(var(--e-4) * -1) var(--e-4); padding: 0 var(--e-4); }
 .rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: var(--e-3); }
 .prod {
@@ -701,6 +724,7 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
     <symbol id="i-campana" viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></symbol>
     <symbol id="i-basura" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4.5h6V7"/></symbol>
     <symbol id="i-editar" viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></symbol>
+    <symbol id="i-camara" viewBox="0 0 24 24"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2.2l1.5-2h5.6l1.5 2h2.2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="13" r="3.5"/></symbol>
     <symbol id="i-retroceso" viewBox="0 0 24 24"><path d="M9 5.5h10.5a1.5 1.5 0 0 1 1.5 1.5v10a1.5 1.5 0 0 1-1.5 1.5H9L3 12z"/><path d="M11.5 9.5l5 5M16.5 9.5l-5 5"/></symbol>
   </defs>
 </svg>
@@ -757,12 +781,17 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
     <section id="v-vender" class="vender" aria-labelledby="t-vender">
       <div class="catalogo">
         <h1 id="t-vender" class="sr">Vender</h1>
+        <div class="buscador-fila">
         <form class="buscador" id="form-busca" role="search" autocomplete="off">
           <svg class="ico" aria-hidden="true"><use href="#i-buscar"/></svg>
           <label for="busca" class="sr">Buscar producto o escanear código</label>
           <input id="busca" class="entrada-texto" type="search" placeholder="Buscar producto o escanear" enterkeyhint="go" autocomplete="off" spellcheck="false">
           <button type="button" class="btn-icono" id="limpiar-busca" aria-label="Borrar búsqueda" hidden><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button>
         </form>
+        <button type="button" class="btn btn-secundario btn-solo-ico" id="btn-camara" aria-label="Escanear con la cámara" hidden><svg class="ico" aria-hidden="true"><use href="#i-camara"/></svg></button>
+        <button type="button" class="btn btn-secundario" id="btn-conectar" hidden><svg class="ico" aria-hidden="true"><use href="#i-celular"/></svg>Conectar celular</button>
+        </div>
+        <div class="escaner-estado" id="escaner-estado" role="status" hidden><svg class="ico" aria-hidden="true"><use href="#i-celular"/></svg><span class="txt" id="escaner-txt"></span><button type="button" class="btn btn-fantasma btn-chico" id="escaner-accion"></button></div>
         <div class="chips filtros" id="filtros" role="group" aria-label="Categorías"></div>
         <div class="ultima" id="ultima" hidden>
           <svg class="ico" aria-hidden="true"><use href="#i-billete"/></svg>
@@ -826,6 +855,7 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
           <summary><svg class="ico" aria-hidden="true"><use href="#i-calcular"/></svg>Cómo calcula Cuadre<svg class="ico chev" aria-hidden="true"><use href="#i-abajo"/></svg></summary>
           <div class="cuerpo" id="mas-formulas"></div>
         </details>
+        <div class="mas-fila"><svg class="ico" aria-hidden="true"><use href="#i-camara"/></svg><div style="flex:1;min-width:0"><p class="mas-tit">Usar como escáner de la computadora</p><p class="mas-sub">Escanea con este celular y los productos llegan a la cuenta de la computadora.</p></div><button type="button" class="btn btn-secundario btn-chico" id="mas-escaner">Conectar</button></div>
         <div class="mas-fila"><svg class="ico" aria-hidden="true"><use href="#i-deshacer"/></svg><div style="flex:1;min-width:0"><p class="mas-tit">Última venta en efectivo</p><p class="mas-sub" id="mas-ultima"></p></div><button type="button" class="btn btn-secundario btn-chico" id="mas-deshacer" hidden>Deshacer</button></div>
         <button type="button" class="mas-fila" id="salir"><svg class="ico" aria-hidden="true"><use href="#i-salir"/></svg>Salir de este dispositivo</button>
       </div>
@@ -1090,6 +1120,7 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
     }).then(function () { btn.removeAttribute("aria-busy"); });
   });
   function salir(msg) {
+    if (typeof terminarEscaner === "function" && escaner) terminarEscaner(true);
     borrar("cuadre-clave"); clave = null; carrito = {}; catalogo = [];
     guardarUltima(null);
     while (pila.length) pila[pila.length - 1].cerrar();
@@ -1110,6 +1141,8 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
   // ---------------------------------------------------------------- navegación
   function iniciarApp(datos) {
     pintarUltima();
+    pintarEstadoEscaner();
+    if (escaner) sondearEscaner(null);
     $("entrada").hidden = true;
     $("app").hidden = false;
     $("banda-red").hidden = enLinea;
@@ -1288,8 +1321,9 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
       agregar(p.id, 1, true);
       $("busca").value = ""; $("limpiar-busca").hidden = true; pintarRejilla();
       anunciar(p.nombre + " agregado. Total " + dinero(totalCuenta().total));
-    } else if (/^\d{6,}$/.test(q)) {
-      toast("No encontré el código " + q + " en el catálogo.", { error: true });
+    } else if (/^[0-9]{6,}$/.test(q)) {
+      $("busca").value = ""; $("limpiar-busca").hidden = true; pintarRejilla();
+      codigoNuevo(q, function (np) { agregar(np.id, 1, true); });
     }
   });
 
@@ -2281,6 +2315,248 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
     pintarFormulas(form);
     c.appendChild(form);
   }
+
+
+  // ---------------------------------------------------------------- escáner: cámara del celular, conexión con la computadora y códigos nuevos
+  var FORMATOS = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39"];
+  var hayCamara = "BarcodeDetector" in window && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  function productoPorCodigo(codigo) { for (var i = 0; i < catalogo.length; i++) if (catalogo[i].codigo === codigo) return catalogo[i]; return null; }
+
+  // Cámara con lector integrado (Android Chrome). alLeer(codigo) se llama una vez por código cada 1.5 s.
+  function abrirCamara(video, aviso, alLeer) {
+    var flujo = null, activo = true, ultimo = "", cuando = 0, t = null;
+    function mostrarAviso(msg) { vaciar(aviso).appendChild(h("p", { texto: msg })); aviso.hidden = false; }
+    if (!hayCamara) { mostrarAviso("Este celular no tiene lector de códigos en el navegador. Escribe el código abajo."); return { detener: function () {} }; }
+    var detector;
+    try { detector = new window.BarcodeDetector({ formats: FORMATOS }); } catch (e) { detector = new window.BarcodeDetector(); }
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false }).then(function (f) {
+      if (!activo) { f.getTracks().forEach(function (x) { x.stop(); }); return; }
+      flujo = f; video.srcObject = f; video.setAttribute("playsinline", ""); video.muted = true;
+      return video.play().then(function () { aviso.hidden = true; ciclo(); });
+    }).catch(function () { mostrarAviso("No se pudo abrir la cámara. Revisa que el navegador tenga permiso de usarla, o escribe el código abajo."); });
+    function ciclo() {
+      if (!activo) return;
+      detector.detect(video).then(function (cods) {
+        var c = cods && cods[0] && String(cods[0].rawValue || "").trim();
+        if (c && (c !== ultimo || Date.now() - cuando > 1500)) { ultimo = c; cuando = Date.now(); vibrar(40); alLeer(c); }
+      }).catch(function () { /* cuadro sin código */ }).then(function () { t = setTimeout(ciclo, 250); });
+    }
+    return { detener: function () { activo = false; clearTimeout(t); if (flujo) flujo.getTracks().forEach(function (x) { x.stop(); }); video.srcObject = null; } };
+  }
+  function cajaCamara() {
+    var video = h("video", { "aria-label": "Vista de la cámara" });
+    var aviso = h("div", { clase: "camara-aviso" }, h("p", { texto: "Abriendo la cámara…" }));
+    return { el: h("div", { clase: "camara-caja" }, video, h("div", { clase: "mira", "aria-hidden": "true" }), aviso), video: video, aviso: aviso };
+  }
+  function entradaManual(alEnviar) {
+    var inp = h("input", { clase: "entrada-texto", type: "text", inputmode: "numeric", autocomplete: "off", "aria-label": "Código de barras", placeholder: "O escribe el código" });
+    var form = h("form", { clase: "manual", onsubmit: function (e) { e.preventDefault(); var v = inp.value.trim(); if (v) { alEnviar(v); inp.value = ""; } } },
+      inp, h("button", { type: "submit", clase: "btn btn-secundario", texto: "Agregar" }));
+    return form;
+  }
+
+  // Código que no está en el catálogo: preguntar de qué producto es y guardarlo.
+  var colaNuevos = [], asignando = false;
+  function codigoNuevo(codigo, alListo) {
+    colaNuevos.push({ codigo: codigo, alListo: alListo });
+    if (!asignando) siguienteNuevo();
+  }
+  function siguienteNuevo() {
+    var item = colaNuevos.shift();
+    if (!item) { asignando = false; return; }
+    asignando = true;
+    var obj = abrirCapa({ etiqueta: "t-nuevo", alCerrar: function () { setTimeout(siguienteNuevo, 50); } });
+    obj.caja.appendChild(cabHoja("t-nuevo", "Código nuevo", obj));
+    obj.caja.appendChild(h("p", { clase: "nota", texto: "El código " + item.codigo + " no está en tu catálogo. ¿De qué producto es? Se guarda para la próxima vez." }));
+    var busca = h("input", { clase: "entrada-texto", type: "search", placeholder: "Buscar producto", "aria-label": "Buscar producto", autocomplete: "off", style: "margin-top:12px" });
+    var lista = h("ul", { clase: "lista-elegir" });
+    var err = h("div", { role: "alert" });
+    function pintar() {
+      vaciar(lista);
+      var q = normal(busca.value);
+      catalogo.filter(function (p) { return !p.prueba && (!q || normal(p.nombre).indexOf(q) >= 0); })
+        .sort(function (a, b) { return (a.codigo ? 1 : 0) - (b.codigo ? 1 : 0); })
+        .forEach(function (p) {
+          lista.appendChild(h("li", null, h("button", { type: "button", onclick: function (e) {
+            var b = e.currentTarget; b.setAttribute("aria-busy", "true"); vaciar(err);
+            api("POST", "api/productos/" + encodeURIComponent(p.id) + "/codigo", { codigo: item.codigo }).then(function (act) {
+              p.codigo = act.codigo;
+              obj.cerrar();
+              toast("Guardado: " + item.codigo + " es " + p.nombre + ".", { icono: "check" });
+              if (item.alListo) item.alListo(p);
+            }).catch(function (e2) { b.removeAttribute("aria-busy"); err.appendChild(h("div", { clase: "aviso aviso-rojo" }, icono("alerta"), h("span", { texto: e2.message }))); });
+          } }, h("span", { texto: p.nombre }), h("span", { clase: "nota", texto: p.codigo ? "ya tiene código" : dinero(p.precio) }))));
+        });
+    }
+    busca.addEventListener("input", pintar);
+    obj.caja.appendChild(busca); obj.caja.appendChild(err); obj.caja.appendChild(lista);
+    obj.caja.appendChild(h("div", { clase: "hoja-pie" }, h("button", { type: "button", clase: "btn btn-fantasma btn-bloque", texto: "No es de la tienda", onclick: function () { obj.cerrar(); } })));
+    pintar();
+    enfocar(busca);
+  }
+  function agregarPorCodigo(codigo, origen) {
+    var p = productoPorCodigo(codigo);
+    if (p) {
+      agregar(p.id, 1, true);
+      toast((origen ? origen + ": " : "") + p.nombre + " agregado. Total " + dinero(totalCuenta().total) + ".", { icono: "check", ms: 2500 });
+      anunciar(p.nombre + " agregado.");
+      return p;
+    }
+    codigoNuevo(codigo, function (q) { agregar(q.id, 1, true); });
+    return null;
+  }
+
+  // Celular solo: la cámara agrega a la cuenta de este mismo celular.
+  function escanearAqui() {
+    var cam = cajaCamara(), ultimos = h("ul", { clase: "lecturas", "aria-live": "polite" });
+    var ctl = null;
+    var obj = abrirCapa({ etiqueta: "t-cam", alCerrar: function () { if (ctl) ctl.detener(); } });
+    obj.caja.appendChild(cabHoja("t-cam", "Escanear productos", obj));
+    obj.caja.appendChild(cam.el);
+    function leido(c) {
+      var p = agregarPorCodigo(c);
+      ultimos.insertBefore(h("li", { clase: p ? "" : "nuevo" }, icono(p ? "check" : "alerta"), p ? p.nombre + " agregado" : "Código nuevo " + c), ultimos.firstChild);
+      while (ultimos.children.length > 3) ultimos.removeChild(ultimos.lastChild);
+    }
+    obj.caja.appendChild(entradaManual(leido));
+    obj.caja.appendChild(ultimos);
+    obj.caja.appendChild(h("div", { clase: "hoja-pie" }, h("button", { type: "button", clase: "btn btn-primario btn-lg btn-bloque", onclick: function () { obj.cerrar(); verCuenta(); } }, icono("check"), "Listo, ver cuenta")));
+    ctl = abrirCamara(cam.video, cam.aviso, leido);
+  }
+  $("btn-camara").hidden = !hayCamara;
+  $("btn-camara").addEventListener("click", escanearAqui);
+
+  // Computadora: conectar un celular como escáner.
+  var escaner = null, sondeoEscaner = null;
+  try { escaner = JSON.parse(leer("cuadre-escaner") || "null"); } catch (e) { escaner = null; }
+  var anchoConectar = window.matchMedia("(min-width: 768px)");
+  function pintarBotonConectar() { $("btn-conectar").hidden = !anchoConectar.matches || !!(escaner && escaner.vinculado); }
+  anchoConectar.addEventListener("change", pintarBotonConectar);
+  function guardarEscaner() { if (escaner) guardar("cuadre-escaner", JSON.stringify(escaner)); else borrar("cuadre-escaner"); }
+  function pintarEstadoEscaner() {
+    var e = $("escaner-estado");
+    if (!escaner || !escaner.vinculado) { e.hidden = true; pintarBotonConectar(); return; }
+    e.hidden = false;
+    e.classList.toggle("off", !escaner.conectado);
+    $("escaner-txt").textContent = escaner.conectado ? "Celular conectado: lo que escanees llega a esta cuenta." : "El celular no responde. Revisa que siga abierto en «Usar como escáner».";
+    $("escaner-accion").textContent = "Desconectar";
+    pintarBotonConectar();
+  }
+  $("escaner-accion").addEventListener("click", function () { terminarEscaner(true); });
+  function terminarEscaner(avisarServidor) {
+    if (escaner && avisarServidor) api("POST", "api/escaner/" + escaner.sesion, { cerrar: true }).catch(function () { /* ya no importa */ });
+    escaner = null; guardarEscaner();
+    if (sondeoEscaner) { clearTimeout(sondeoEscaner); sondeoEscaner = null; }
+    pintarEstadoEscaner();
+  }
+  function sondearEscaner(alConectar) {
+    if (!escaner || !clave) return;
+    if (document.hidden) { sondeoEscaner = setTimeout(function () { sondearEscaner(alConectar); }, 3000); return; }
+    var q = escaner.desde ? "?desde=" + encodeURIComponent(escaner.desde) : "";
+    api("GET", "api/escaner/" + escaner.sesion + q).then(function (d) {
+      if (!escaner) return;
+      if (d.conectado && !escaner.vinculado) { escaner.vinculado = true; if (alConectar) alConectar(); }
+      escaner.conectado = d.conectado;
+      d.lecturas.forEach(function (l) { escaner.desde = l.id; agregarPorCodigo(l.codigo, "Celular"); });
+      guardarEscaner(); pintarEstadoEscaner();
+    }).catch(function (e) {
+      if (e.status === 400 || e.status === 404) { terminarEscaner(false); toast("Se terminó la conexión con el celular.", { icono: "info" }); return; }
+    }).then(function () { if (escaner) sondeoEscaner = setTimeout(function () { sondearEscaner(alConectar); }, 1500); });
+  }
+  $("btn-conectar").addEventListener("click", function () {
+    var obj = abrirCapa({ etiqueta: "t-conectar" });
+    obj.caja.appendChild(cabHoja("t-conectar", "Conectar el celular como escáner", obj));
+    var cuerpo = h("div", null, h("p", { clase: "nota", texto: "Generando código…" }));
+    obj.caja.appendChild(cuerpo);
+    var reloj = null;
+    obj.alCerrar = function () { clearInterval(reloj); if (escaner && !escaner.vinculado) terminarEscaner(true); };
+    api("POST", "api/escaner").then(function (s) {
+      terminarEscaner(true);
+      escaner = { sesion: s.sesion, desde: null, vinculado: false, conectado: false }; guardarEscaner();
+      vaciar(cuerpo);
+      var vence = h("p", { clase: "nota", style: "text-align:center" });
+      var pasos = h("ol", { clase: "pasos", style: "margin-top:8px" },
+        h("li", null, h("span", { clase: "num" }, icono("celular")), h("span", { texto: "En el celular abre Cuadre con la misma dirección y clave." })),
+        h("li", null, h("span", { clase: "num" }, icono("mas")), h("span", { texto: "Ve a Más y toca «Usar como escáner»." })),
+        h("li", null, h("span", { clase: "num" }, icono("check")), h("span", { texto: "Escribe este código:" })));
+      cuerpo.appendChild(pasos);
+      cuerpo.appendChild(h("p", { clase: "codigo-vinculo", texto: s.codigo.slice(0, 3) + " " + s.codigo.slice(3) }));
+      cuerpo.appendChild(vence);
+      reloj = setInterval(function () {
+        var r = Math.max(0, Math.round(s.vence_codigo - Date.now() / 1000));
+        vence.textContent = r ? "El código vence en " + Math.floor(r / 60) + ":" + String(r % 60).padStart(2, "0") : "El código venció. Cierra y vuelve a tocar «Conectar celular».";
+      }, 1000);
+      sondearEscaner(function () {
+        clearInterval(reloj);
+        vaciar(cuerpo).appendChild(h("div", { clase: "aviso aviso-info", style: "font-size:1rem" }, icono("check"), h("span", { texto: "¡Listo! El celular quedó conectado. Lo que escanee llega a la cuenta de esta computadora." })));
+        anunciar("Celular conectado.");
+        setTimeout(function () { obj.cerrar(); }, 1500);
+      });
+    }).catch(function (e) { vaciar(cuerpo).appendChild(h("div", { clase: "aviso aviso-rojo" }, icono("alerta"), h("span", { texto: e.message }))); });
+  });
+
+  // Celular: modo escáner de la computadora.
+  function modoEscaner() {
+    var sesion = null, latido = null, ctl = null, dig = "";
+    var obj = abrirCapa({ etiqueta: "t-modo", alCerrar: function () { if (ctl) ctl.detener(); clearInterval(latido); if (sesion) api("POST", "api/escaner/" + sesion, { cerrar: true }).catch(function () {}); } });
+    var titulo = h("h2", { id: "t-modo", texto: "Conectar con la computadora" });
+    obj.caja.appendChild(h("div", { clase: "hoja-cab" }, titulo, h("button", { type: "button", clase: "btn-icono", "aria-label": "Cerrar", onclick: function () { obj.cerrar(); } }, icono("x"))));
+    var cuerpo = h("div");
+    obj.caja.appendChild(cuerpo);
+    var pant = h("p", { clase: "tel", "aria-live": "polite", tabindex: "-1" });
+    var err = h("div", { role: "alert" });
+    var conectar = h("button", { type: "button", clase: "btn btn-primario btn-lg btn-bloque", disabled: true }, icono("check"), "Conectar");
+    function pintarCodigo() {
+      vaciar(pant);
+      if (dig) pant.appendChild(document.createTextNode(dig.slice(0, 3) + " " + dig.slice(3)));
+      if (dig.length < 6) pant.appendChild(h("span", { clase: "falta", texto: (dig ? " " : "") + "_".repeat(6 - dig.length) }));
+      conectar.disabled = dig.length !== 6;
+    }
+    function teclear(k) { if (sesion) return; if (k === "⌫") dig = dig.slice(0, -1); else if (dig.length < 6) dig += k; vaciar(err); pintarCodigo(); }
+    obj.teclas = function (e) {
+      if (sesion) return;
+      if (/^\d$/.test(e.key)) { teclear(e.key); e.preventDefault(); }
+      else if (e.key === "Backspace") { teclear("⌫"); e.preventDefault(); }
+      else if (e.key === "Enter" && !conectar.disabled && e.target.tagName !== "BUTTON") { conectar.click(); e.preventDefault(); }
+    };
+    cuerpo.appendChild(h("p", { clase: "nota", texto: "En la computadora toca «Conectar celular» y escribe aquí el código de 6 dígitos que aparece." }));
+    cuerpo.appendChild(pant); cuerpo.appendChild(err); cuerpo.appendChild(teclado(teclear, false));
+    cuerpo.appendChild(h("div", { clase: "hoja-pie" }, conectar));
+    conectar.addEventListener("click", function () {
+      conectar.setAttribute("aria-busy", "true");
+      api("POST", "api/escaner/vincular", { codigo: dig }).then(function (d) {
+        sesion = d.sesion;
+        latido = setInterval(function () { api("POST", "api/escaner/" + sesion, { hola: true }).catch(function () {}); }, 30000);
+        pintarEscaner();
+      }).catch(function (e) {
+        conectar.removeAttribute("aria-busy");
+        err.appendChild(h("div", { clase: "aviso aviso-rojo" }, icono("alerta"), h("span", { texto: e.message })));
+      });
+    });
+    function pintarEscaner() {
+      titulo.textContent = "Escáner de la computadora";
+      vaciar(cuerpo);
+      var cam = cajaCamara(), lista = h("ul", { clase: "lecturas", "aria-live": "polite" });
+      function enviar(c) {
+        api("POST", "api/escaner/" + sesion, { codigo: c }).then(function (r) {
+          lista.insertBefore(h("li", { clase: r.producto ? "" : "nuevo" }, icono(r.producto ? "check" : "alerta"),
+            r.producto ? r.producto + ": enviado a la computadora" : "Código nuevo " + c + ": elige el producto en la computadora"), lista.firstChild);
+          while (lista.children.length > 4) lista.removeChild(lista.lastChild);
+        }).catch(function (e) {
+          lista.insertBefore(h("li", { clase: "nuevo" }, icono("alerta"), e.message), lista.firstChild);
+        });
+      }
+      cuerpo.appendChild(h("div", { clase: "aviso aviso-info", style: "margin-bottom:12px" }, icono("check"), h("span", { texto: "Conectado. Apunta la cámara al código de barras; cada producto llega a la cuenta de la computadora." })));
+      cuerpo.appendChild(cam.el);
+      cuerpo.appendChild(entradaManual(enviar));
+      cuerpo.appendChild(lista);
+      cuerpo.appendChild(h("div", { clase: "hoja-pie" }, h("button", { type: "button", clase: "btn btn-secundario btn-lg btn-bloque", onclick: function () { obj.cerrar(); } }, icono("x"), "Terminar")));
+      ctl = abrirCamara(cam.video, cam.aviso, enviar);
+    }
+    pintarCodigo();
+    enfocar(pant);
+  }
+  $("mas-escaner").addEventListener("click", modoEscaner);
 
   // ---------------------------------------------------------------- inicio
   if (clave) iniciarApp(null); else mostrarEntrada();

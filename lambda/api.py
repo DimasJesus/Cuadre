@@ -172,7 +172,7 @@ def handler(event, context):
     if metodo == "GET" and recurso == "/":
         return _pagina()
     if not _autorizado(event):
-        return json_resp(401, {"error": "Clave de la tienda incorrecta."})
+        return json_resp(401, {"error": "Clave del negocio incorrecta."})
 
     t = tienda.tabla()
     try:

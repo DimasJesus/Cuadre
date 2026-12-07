@@ -751,10 +751,10 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
   <div class="entrada-panel">
     <div class="marca-grande"><svg class="logo" aria-hidden="true"><use href="#logo"/></svg><span>Cuadre</span></div>
     <h1 class="entrada-titulo">Cobra con CoDi sin comisión de terminal y cuadra tu caja.</h1>
-    <p class="entrada-tienda">Tienda: <strong>{{COMERCIO}}</strong></p>
+    <p class="entrada-tienda">Negocio: <strong>{{COMERCIO}}</strong></p>
     <form id="form-entrada" novalidate>
       <div class="campo">
-        <label for="clave">Clave de la tienda</label>
+        <label for="clave">Clave del negocio</label>
         <div class="clave-caja">
           <input id="clave" class="entrada-texto" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" aria-describedby="clave-ayuda clave-error">
           <button type="button" id="ver-clave" class="btn-icono" aria-label="Mostrar la clave" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-ojo"/></svg></button>
@@ -1143,14 +1143,14 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
       vaciar(err).appendChild(icono("alerta")); err.appendChild(document.createTextNode(m)); err.hidden = false;
       inp.setAttribute("aria-invalid", "true"); inp.focus();
     }
-    if (!v) return error("Escribe la clave de la tienda.");
+    if (!v) return error("Escribe la clave de tu negocio.");
     err.hidden = true; inp.removeAttribute("aria-invalid");
     btn.setAttribute("aria-busy", "true");
     api("GET", "api/productos", null, { clave: v, entrada: true }).then(function (d) {
       clave = v; guardar("cuadre-clave", v); inp.value = "";
       iniciarApp(d);
     }).catch(function (e2) {
-      error(e2.status === 401 ? "Esa clave no es la de esta tienda. Revísala e intenta de nuevo." : e2.message);
+      error(e2.status === 401 ? "Esa clave no es la de este negocio. Revísala e intenta de nuevo." : e2.message);
     }).then(function () { btn.removeAttribute("aria-busy"); });
   });
   function salir(msg) {
@@ -2555,7 +2555,7 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
     } }, icono("suma"), "Es un producto nuevo: darlo de alta"));
     obj.caja.appendChild(h("p", { clase: "nota", style: "margin-top:12px", texto: "O elige el producto si ya está en tu catálogo:" }));
     obj.caja.appendChild(busca); obj.caja.appendChild(err); obj.caja.appendChild(lista);
-    obj.caja.appendChild(h("div", { clase: "hoja-pie" }, h("button", { type: "button", clase: "btn btn-fantasma btn-bloque", texto: "No es de la tienda", onclick: function () { obj.cerrar(); } })));
+    obj.caja.appendChild(h("div", { clase: "hoja-pie" }, h("button", { type: "button", clase: "btn btn-fantasma btn-bloque", texto: "No es de mi negocio", onclick: function () { obj.cerrar(); } })));
     pintar();
     enfocar(busca);
   }

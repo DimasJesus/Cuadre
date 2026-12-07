@@ -114,11 +114,20 @@ LARGO_CONCEPTO_BANCO = 19  # lo que alcanzan a mostrar algunos bancos
 
 
 def concepto(numero: int) -> str:
-    """"{comercio} V{numero}" en máximo 19 caracteres; se recorta el nombre, nunca el número."""
-    sufijo = f"V{numero}"
-    espacio = LARGO_CONCEPTO_BANCO - len(sufijo) - 1
-    nombre = comercio()[:max(0, espacio)].rstrip()
-    return f"{nombre} {sufijo}" if nombre else sufijo
+    """"Venta {numero} {comercio}" en máximo 19 caracteres.
+
+    El número nunca se recorta. Del nombre de la tienda entran solo palabras completas
+    (nada de "La Esq"); si no cabe ninguna, queda "Venta {numero}".
+    """
+    prefijo = f"Venta {numero}"
+    espacio = LARGO_CONCEPTO_BANCO - len(prefijo) - 1
+    nombre = ""
+    for palabra in comercio().split():
+        candidato = f"{nombre} {palabra}".strip()
+        if len(candidato) > espacio:
+            break
+        nombre = candidato
+    return f"{prefijo} {nombre}" if nombre else prefijo
 
 
 def _a_json(valor):

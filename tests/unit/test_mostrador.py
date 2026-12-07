@@ -265,5 +265,19 @@ def test_csp_permite_fuentes_incrustadas_y_nada_externo(aws):
         assert externo not in cuerpo_html.replace("http://www.w3.org/2000/svg", "")
 
 
+@pytest.mark.parametrize("nombre, numero, esperado", [
+    ("Abarrotes La Esquina", 4, "Venta 4 Abarrotes"),
+    ("Abarrotes La Esquina", 12345, "Venta 12345"),
+    ("La Esquina", 4, "Venta 4 La Esquina"),
+    ("Miscelánea Lupita", 123, "Venta 123"),
+    ("Tienda Don Pepe", 7, "Venta 7 Tienda Don"),
+    ("", 9, "Venta 9"),
+])
+def test_concepto_en_el_banco_sin_palabras_cortadas(monkeypatch, nombre, numero, esperado):
+    monkeypatch.setenv("COMERCIO_NOMBRE", nombre)
+    c = tienda.concepto(numero)
+    assert c == esperado and len(c) <= 19
+
+
 def test_reloj_de_estas_pruebas(aws):
     assert tienda.ahora() == AHORA

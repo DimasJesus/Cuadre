@@ -130,7 +130,7 @@ def test_qr_codi_pide_vigencia_metadata_y_concepto_correctos(pey, aws):
     assert d["expiration"] == 600              # nunca 0 (se podría pagar varias veces)
     assert d["metadata"] == {"venta": v["id"], "origen": "cuadre"}
     assert d["concept"] == v["concepto"] and len(d["concept"]) <= 19
-    assert d["concept"].endswith(f"V{v['numero']}")
+    assert d["concept"] == f"Venta {v['numero']} Abarrotes"   # número completo, sin palabras cortadas
     assert existencia(aws["tabla"], "coca600") == 20   # no se toca hasta que paguen
 
 

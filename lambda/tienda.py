@@ -13,6 +13,7 @@ Modelo de datos (pk / sk):
 - "UD#<id_producto>"/ <AAAA-MM-DD>   -> unidades vendidas por producto y día (pronóstico)
 - "DIA"             / <AAAA-MM-DD>   -> totales del día: ingresos, costo_vendido, compras...
 - "COMPRA"          / <fecha>#<ts>#<id> -> compras al proveedor (gastos)
+- "VD#<AAAA-MM-DD>" / <numero 8 díg.> -> historial: copia corta de cada venta cobrada ese día
 - "ESCS#<sesion>"   / "S"            -> celular conectado como escáner a una computadora (vence en horas)
 - "VINC#<6 dígitos>"/ "V"            -> código para ligar el celular con esa sesión (vence en minutos)
 - "ESC#<sesion>"    / <ms>#<rand>    -> códigos leídos por el celular, en orden (ttl de un día)
@@ -349,7 +350,41 @@ def _acciones_aplicar(t, venta: dict, metodo: str, ts: int, signo: int = 1) -> l
                                       ":cos": Decimal(venta["costo_total"]) * signo,
                                       ":uno": signo, ":aho": ahorro * signo},
     }})
+    clave = {"pk": f"VD#{fecha}", "sk": f"{int(venta['numero']):08d}"}
+    if signo == 1:
+        copia = {**clave, "venta": venta["pk"].split("#", 1)[1], "numero": venta["numero"],
+                 "hora": ts, "metodo": metodo, "total": venta["total"],
+                 "ganancia": dinero(Decimal(venta["total"]) - Decimal(venta["costo_total"])),
+                 "items": [{"nombre": it["nombre"], "cantidad": it["cantidad"]} for it in venta["items"]]}
+        for campo in ("recibido", "cambio"):
+            if campo in venta:
+                copia[campo] = venta[campo]
+        if any(it.get("prueba") for it in venta["items"]):
+            copia["prueba"] = True
+        acciones.append({"Put": {"TableName": nombre, "Item": copia}})
+    else:
+        acciones.append({"Update": {"TableName": nombre, "Key": clave,
+                                    "UpdateExpression": "SET anulada = :si",
+                                    "ExpressionAttributeValues": {":si": True}}})
     return acciones
+
+
+def historial(t, fecha: str | None = None) -> dict:
+    """Ventas cobradas del día, la más reciente primero (las deshechas vienen marcadas)."""
+    from boto3.dynamodb.conditions import Key
+    fecha = fecha or fecha_local()
+    ventas, inicio = [], None
+    while True:
+        extra = {"ExclusiveStartKey": inicio} if inicio else {}
+        r = t.query(KeyConditionExpression=Key("pk").eq(f"VD#{fecha}"), ScanIndexForward=False, **extra)
+        ventas += r["Items"]
+        inicio = r.get("LastEvaluatedKey")
+        if not inicio:
+            break
+    for v in ventas:
+        v.pop("pk", None); v.pop("sk", None)
+        v["anulada"] = bool(v.get("anulada"))
+    return _a_json({"fecha": fecha, "ventas": ventas})
 
 
 def _transaccion(t, acciones: list[dict], intentos: int = 3):

@@ -2289,6 +2289,30 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
       });
     }).catch(function (e) { vaciar(lista).appendChild(h("li", null, h("span", { clase: "nota", texto: e.message }))); });
   }
+  function pintarHistorial(panel, fecha, cuantas) {
+    panel.appendChild(h("h2", { id: "t-hist", texto: "Ventas del día" }));
+    var lista = h("ul", { clase: "top" }, h("li", null, h("span", { clase: "nota", texto: "Cargando…" })));
+    panel.appendChild(lista);
+    api("GET", "api/ventas?fecha=" + fecha).then(function (d) {
+      vaciar(lista);
+      if (!d.ventas.length) { lista.appendChild(h("li", null, h("span", { clase: "nota", texto: cuantas ? "Las ventas de antes de esta versión de Cuadre no salen en esta lista; las nuevas sí." : "Sin ventas este día." }))); return; }
+      function fila(v) {
+        var hora = new Date(v.hora * 1000).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
+        var que = v.items.map(function (i) { return i.cantidad + " " + i.nombre; }).join(", ");
+        var como = v.metodo === "codi" ? "con CoDi" : "en efectivo" + (v.recibido != null && Number(v.cambio) > 0 ? ": pagó " + dinero(v.recibido) + " y le diste " + dinero(v.cambio) : "");
+        return h("li", { style: v.anulada ? "opacity:.6" : null },
+          h("span", { clase: "n", texto: "Venta " + v.numero + (v.prueba ? " (prueba)" : "") + ": " + que }),
+          h("span", { clase: "g", texto: dinero(v.total), style: v.anulada ? "text-decoration:line-through" : null }),
+          h("span", { clase: "u", texto: "A las " + hora + ", " + como + (v.anulada ? ". Deshecha, no cuenta" : "") }),
+          h("span", { clase: "u", style: "text-align:right", texto: v.anulada ? "" : "ganaste " + dinero(v.ganancia) }));
+      }
+      d.ventas.slice(0, 8).forEach(function (v) { lista.appendChild(fila(v)); });
+      if (d.ventas.length > 8) {
+        var mas = h("button", { type: "button", clase: "btn btn-secundario", style: "margin-top:8px", onclick: function () { d.ventas.slice(8).forEach(function (v) { lista.appendChild(fila(v)); }); mas.remove(); } }, "Ver las " + d.ventas.length + " ventas");
+        panel.appendChild(mas);
+      }
+    }).catch(function (e) { vaciar(lista).appendChild(h("li", null, h("span", { clase: "nota", texto: e.message }))); });
+  }
   function abrirCorte(alGuardar) {
     var obj = abrirCapa({ etiqueta: "t-hcorte", amplia: true });
     obj.caja.appendChild(cabHoja("t-hcorte", "Corte de caja", obj));
@@ -2409,7 +2433,9 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
     }
     var panelCorte = h("section", { clase: "tarjeta panel", "aria-labelledby": "t-corte", style: "margin-top:12px" });
     pintarPanelCorte(panelCorte, r.fecha);
-    setTimeout(function () { c.insertBefore(panelCorte, c.querySelector(".dos-col")); }, 0);
+    var panelVentas = h("section", { clase: "tarjeta panel", "aria-labelledby": "t-hist", style: "margin-top:12px" });
+    pintarHistorial(panelVentas, r.fecha, r.num_ventas);
+    setTimeout(function () { var dc = c.querySelector(".dos-col"); c.insertBefore(panelCorte, dc); c.insertBefore(panelVentas, dc); }, 0);
     var tablero = h("div", { clase: "tablero" }, estrella,
       kpi(r.fecha === hoy ? "Ganancia de hoy" : "Ganancia del día", dinero(r.ganancia_bruta), deltaEl),
       kpi("Ventas", dinero(r.ingresos), h("span", { clase: "delta", texto: r.ingresos ? pct(r.porcentaje_codi) + " con CoDi" : "Sin ventas" })),

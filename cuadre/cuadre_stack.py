@@ -129,6 +129,7 @@ class CuadreStack(Stack):
         sesion.add_method("GET", integ)
         sesion.add_method("POST", integ)
         ventas = raiz.add_resource("ventas")
+        ventas.add_method("GET", integ)
         ventas.add_method("POST", integ)
         venta = ventas.add_resource("{id}")
         venta.add_method("GET", integ)

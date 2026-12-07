@@ -12,6 +12,7 @@ Rutas:
                                  el teléfono no se guarda ni se loguea
   GET  /api/surtir               pedido sugerido para el repartidor
   POST /api/compras              {proveedor, items:[{id,cantidad,costo_unitario?}], pagado_con?: "efectivo"|"otro"}
+  GET  /api/ventas?fecha=        historial: ventas cobradas del día
   GET  /api/cortes?fecha=        efectivo esperado del día y cortes hechos
   POST /api/cortes               {fondo, contado} corte de caja de hoy: cuadra / faltan / sobran
   GET  /api/resumen?fecha=AAAA-MM-DD
@@ -183,6 +184,11 @@ def handler(event, context):
             estados = tienda.estado_existencias(t, prods)
             return json_resp(200, {"comercio": tienda.comercio(),
                                    "productos": [tienda.vista_producto(p, estados.get(p["sk"])) for p in prods]})
+        if metodo == "GET" and recurso == "/api/ventas":
+            fecha = (event.get("queryStringParameters") or {}).get("fecha")
+            if fecha and not _FECHA.match(fecha):
+                return json_resp(400, {"error": "Fecha inválida (AAAA-MM-DD)."})
+            return json_resp(200, tienda.historial(t, fecha))
         if metodo == "POST" and recurso == "/api/ventas":
             return _crear_venta(event)
         if recurso.startswith("/api/ventas/{id}"):

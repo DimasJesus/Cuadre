@@ -47,7 +47,9 @@ def test_alta_minima_usa_valores_por_defecto(aws):
     ({"costo": -1}, "negativo"),
     ({"existencia": -1}, "Existencias"),
     ({"existencia": 2.5}, "Existencias"),
-    ({"categoria": "Ropa"}, "categoría"),
+    ({"categoria": ""}, "categoría"),
+    ({"categoria": "x" * 31}, "categoría"),
+    ({"categoria": 5}, "categoría"),
     ({"codigo": "7500000000001"}, "Coca-Cola 600 ml"),   # ya es de otro producto
     ({"codigo": "<x>"}, "inválido"),
     ({"nombre": "coca-cola 600 ML"}, "Ya existe"),
@@ -80,3 +82,15 @@ def test_editar_validaciones(aws):
     assert editar("coca600", {"nombre": "Coca-Cola 600 ml"})["statusCode"] == 200   # su propio nombre
     assert editar("noexiste", {"precio": 10})["statusCode"] == 400
     assert editar("../x", {"precio": 10})["statusCode"] == 404
+
+
+def test_el_negocio_crea_sus_propias_categorias(aws):
+    p = cuerpo(alta({"nombre": "Tornillo 1/4 x 2", "precio": 3, "costo": 1.2, "categoria": "  Tornillería "}))
+    assert p["categoria"] == "Tornillería"
+    q = cuerpo(alta({"nombre": "Tuerca 1/4", "precio": 2, "costo": 0.8, "categoria": "tornillería"}))
+    assert q["categoria"] == "Tornillería"                       # no se duplica con otras mayúsculas
+    r = cuerpo(alta({"nombre": "Refresco de prueba", "precio": 2, "costo": 1, "categoria": "bebidas"}))
+    assert r["categoria"] == "Bebidas"
+    cats = {x["categoria"] for x in cuerpo(api.handler(evento("GET", "/api/productos"), None))["productos"]}
+    assert "Tornillería" in cats
+    assert cuerpo(editar(p["id"], {"categoria": "Ferretería"}))["categoria"] == "Ferretería"

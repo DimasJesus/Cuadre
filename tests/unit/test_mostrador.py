@@ -224,7 +224,8 @@ def test_catalogo_trae_categoria_vendidos_hoy_y_cuanto_alcanza(aws):
     ("Atún en lata", None, "Abarrotes"),
     ("Agua natural 1 L", None, "Bebidas"),
     ("Producto raro", "Pan", "Pan"),
-    ("Coca-Cola 600 ml", "Inventada", "Bebidas"),
+    ("Martillo", "Ferretería", "Ferretería"),
+    ("Coca-Cola 600 ml", "   ", "Bebidas"),
 ])
 def test_categoria_guardada_o_deducida(nombre, guardada, esperada):
     p = {"nombre": nombre}
@@ -236,9 +237,11 @@ def test_categoria_guardada_o_deducida(nombre, guardada, esperada):
 def test_categoria_valida_se_guarda(aws):
     t = aws["tabla"]
     tienda.guardar_producto(t, {"id": "x1", "nombre": "Chicles", "precio": 2, "costo": 1, "categoria": "Botanas"})
-    tienda.guardar_producto(t, {"id": "x2", "nombre": "Cosa", "precio": 2, "costo": 1, "categoria": "<b>"})
+    tienda.guardar_producto(t, {"id": "x2", "nombre": "Cosa", "precio": 2, "costo": 1, "categoria": "x" * 31})
+    tienda.guardar_producto(t, {"id": "x3", "nombre": "Clavos", "precio": 2, "costo": 1, "categoria": "Ferretería"})
     assert t.get_item(Key={"pk": "PROD", "sk": "x1"})["Item"]["categoria"] == "Botanas"
     assert "categoria" not in t.get_item(Key={"pk": "PROD", "sk": "x2"})["Item"]
+    assert t.get_item(Key={"pk": "PROD", "sk": "x3"})["Item"]["categoria"] == "Ferretería"
 
 
 def test_surtir_avisa_si_el_pronostico_usa_dias_simulados(aws):

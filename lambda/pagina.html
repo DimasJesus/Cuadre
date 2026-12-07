@@ -1240,17 +1240,29 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
     pintarRejilla();
     pintarCuenta();
   }
+  // Colores fijos para las categorías sugeridas; las que crea el negocio toman uno estable según su nombre.
+  var PALETA = ["#3A6EA5", "#C0612B", "#A27B3E", "#7C93A8", "#5E7D4E", "#4FA3B5", "#8E5A8A", "#B04A5A", "#6B7A2E", "#2F7F72"];
+  function colorCat(c) {
+    if (COLOR[c]) return COLOR[c];
+    var n = 0; String(c || "").split("").forEach(function (ch) { n = (n * 31 + ch.charCodeAt(0)) >>> 0; });
+    return PALETA[n % PALETA.length];
+  }
+  function categoriasNegocio() {
+    var propias = {};
+    catalogo.forEach(function (p) { if (!p.prueba && p.categoria && CATS.indexOf(p.categoria) < 0) propias[p.categoria] = true; });
+    return CATS.concat(Object.keys(propias).sort(function (a, b) { return a.localeCompare(b, "es"); }));
+  }
   function producto(id) { for (var i = 0; i < catalogo.length; i++) if (catalogo[i].id === id) return catalogo[i]; return null; }
   function pintarFiltros() {
     var presentes = {};
     catalogo.forEach(function (p) { if (!p.prueba) presentes[p.categoria] = true; });
-    var lista = ["Todos"].concat(CATS.filter(function (c) { return presentes[c]; }));
+    var lista = ["Todos"].concat(categoriasNegocio().filter(function (c) { return presentes[c]; }));
     if (lista.indexOf(filtro) < 0) filtro = "Todos";
     var cont = vaciar($("filtros"));
     if (lista.length <= 2) { cont.hidden = true; return; }
     cont.hidden = false;
     lista.forEach(function (c) {
-      cont.appendChild(h("button", { type: "button", clase: "chip", "aria-pressed": c === filtro ? "true" : "false", style: c !== "Todos" ? "--cat:" + COLOR[c] : null,
+      cont.appendChild(h("button", { type: "button", clase: "chip", "aria-pressed": c === filtro ? "true" : "false", style: c !== "Todos" ? "--cat:" + colorCat(c) : null,
         onclick: function () { filtro = c; pintarFiltros(); pintarRejilla(); } },
         c !== "Todos" ? h("span", { clase: "punto", "aria-hidden": "true" }) : null, c));
     });
@@ -1296,7 +1308,7 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
     var ex = textoExistencia(p);
     var cant = h("span", { clase: "prod-cant", "aria-hidden": "true" });
     var sr = h("span", { clase: "sr" });
-    var b = h("button", { type: "button", clase: "prod" + (p.prueba ? " prod-prueba" : ""), style: p.prueba ? null : "--cat:" + (COLOR[p.categoria] || "#8A918C") },
+    var b = h("button", { type: "button", clase: "prod" + (p.prueba ? " prod-prueba" : ""), style: p.prueba ? null : "--cat:" + colorCat(p.categoria) },
       h("span", { clase: "prod-nombre", texto: p.nombre }),
       h("span", { clase: "prod-precio cifra", texto: dinero(p.precio) }),
       h("span", { clase: "prod-exist" + (ex.poco ? " poco" : "") }, ex.poco ? icono("alerta") : null, ex.txt),
@@ -2401,8 +2413,10 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
         value: valor === undefined || valor === null ? "" : (decimal ? Number(valor).toFixed(2) : String(valor)) });
     }
     var nombre = h("input", { clase: "entrada-texto", type: "text", maxlength: "60", autocomplete: "off", value: p ? p.nombre : (inicial.nombre || "") });
-    var cat = h("select", { clase: "entrada-texto" });
-    CATS.forEach(function (c) { var o = h("option", { value: c, texto: c }); if ((p ? p.categoria : "Abarrotes") === c) o.selected = true; cat.appendChild(o); });
+    var cat = h("input", { clase: "entrada-texto", type: "text", maxlength: "30", list: "lista-categorias", autocomplete: "off",
+      placeholder: "Ej. Bebidas, Tornillería…", value: p ? p.categoria : "" });
+    var dlCat = h("datalist", { id: "lista-categorias" });
+    categoriasNegocio().forEach(function (c) { dlCat.appendChild(h("option", { value: c })); });
     var precio = num(p ? p.precio : null, true), costo = num(p ? p.costo : null, true);
     var exist = num(p ? p.existencia : 0, false);
     var codigo = h("input", { clase: "entrada-texto", type: "text", inputmode: "numeric", autocomplete: "off", value: p ? (p.codigo || "") : (inicial.codigo || "") });
@@ -2426,7 +2440,7 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
     var guardarBtn = h("button", { type: "button", clase: "btn btn-primario btn-lg btn-bloque" }, icono("check"), nuevo ? "Dar de alta" : "Guardar cambios");
     guardarBtn.addEventListener("click", function () {
       vaciar(err);
-      var datos = { nombre: nombre.value, categoria: cat.value, precio: leerNum(precio), costo: leerNum(costo),
+      var datos = { nombre: nombre.value, categoria: cat.value.trim() || "Sin categoría", precio: leerNum(precio), costo: leerNum(costo),
         existencia: leerNum(exist), codigo: codigo.value.trim(), proveedor: prov.value.trim() || "Sin proveedor",
         unidades_por_caja: leerNum(upc), dias_entre_visitas: leerNum(dias) };
       if (!datos.nombre.trim()) { err.appendChild(h("div", { clase: "aviso aviso-rojo" }, icono("alerta"), h("span", { texto: "Escribe el nombre del producto." }))); nombre.focus(); return; }
@@ -2452,11 +2466,11 @@ body.con-capa .toasts { bottom: calc(var(--e-3) + var(--inf)); }
       campo("pf-nombre", "Nombre", nombre),
       h("div", { clase: "dos" }, campo("pf-precio", "Precio de venta ($)", precio), campo("pf-costo", "Lo que te cuesta ($)", costo)),
       margen,
-      h("div", { clase: "dos" }, campo("pf-cat", "Categoría", cat), campo("pf-exist", "Existencias", exist, nuevo ? "Cuántas hay hoy." : "Corrígelo si contaste otra cosa.")),
+      h("div", { clase: "dos" }, campo("pf-cat", "Categoría", cat, "Elige una o escribe una nueva."), campo("pf-exist", "Existencias", exist, nuevo ? "Cuántas hay hoy." : "Corrígelo si contaste otra cosa.")),
       campo("pf-codigo", "Código de barras", filaCodigo, "Opcional. Escanéalo o escribe los números de abajo de las barras."),
       h("div", { clase: "dos" }, campo("pf-prov", "Proveedor", prov), campo("pf-upc", "Piezas por caja", upc)),
       campo("pf-dias", "Cada cuántos días viene el repartidor", dias),
-      dl, err));
+      dl, dlCat, err));
     filaCodigo.removeAttribute("id"); codigo.id = "pf-codigo";
     obj.caja.appendChild(h("div", { clase: "hoja-pie" }, guardarBtn));
     pintarMargen();

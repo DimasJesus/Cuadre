@@ -43,7 +43,8 @@ MAX_LINEAS = 20
 MAX_CANTIDAD = 999
 MAX_RECIBIDO = Decimal("100000")
 MINUTOS_ANULAR = 5
-CATEGORIAS = ("Bebidas", "Botanas", "Pan", "Lácteos", "Abarrotes", "Hielo")
+CATEGORIAS = ("Bebidas", "Botanas", "Pan", "Lácteos", "Abarrotes", "Hielo")  # sugeridas; el negocio puede crear las suyas
+LARGO_CATEGORIA = 30
 
 _tabla = None
 _reloj = time.time  # reemplazable en pruebas
@@ -180,11 +181,19 @@ _PALABRAS_CATEGORIA = (
 )
 
 
+def limpiar_categoria(valor) -> str | None:
+    """Texto de categoría limpio (espacios normalizados, 1 a 30 caracteres) o None."""
+    if not isinstance(valor, str):
+        return None
+    v = " ".join(valor.split())
+    return v if 0 < len(v) <= LARGO_CATEGORIA else None
+
+
 def categoria_de(p: dict) -> str:
-    """Categoría guardada o, para productos dados de alta antes de existir el campo, una
-    deducida del nombre. Si no se reconoce: "Abarrotes"."""
-    guardada = p.get("categoria")
-    if guardada in CATEGORIAS:
+    """Categoría guardada (cualquiera que haya creado el negocio) o, para productos dados de alta
+    antes de existir el campo, una deducida del nombre. Si no se reconoce: "Abarrotes"."""
+    guardada = limpiar_categoria(p.get("categoria"))
+    if guardada:
         return guardada
     nombre = f" {str(p.get('nombre', '')).lower()} "
     for cat, palabras in _PALABRAS_CATEGORIA:
@@ -242,8 +251,8 @@ def guardar_producto(t, datos: dict) -> None:
         "orden": int(datos.get("orden", 999)),
         "prueba": bool(datos.get("prueba", False)),
     }
-    if datos.get("categoria") in CATEGORIAS:
-        item["categoria"] = datos["categoria"]
+    if limpiar_categoria(datos.get("categoria")):
+        item["categoria"] = limpiar_categoria(datos["categoria"])
     if datos.get("codigo"):
         item["codigo"] = str(datos["codigo"])
     if datos.get("ultima_visita"):
@@ -756,9 +765,16 @@ def _campos_producto(t, datos, nuevo: bool, producto_id: str | None = None) -> d
         "dias_entre_visitas": _entero(datos, "dias_entre_visitas", "días entre visitas", 1, 60, False),
     }
     if datos.get("categoria") is not None:
-        if datos["categoria"] not in CATEGORIAS:
-            raise ErrorVenta("Elige una categoría de la lista.")
-        c["categoria"] = datos["categoria"]
+        cat = limpiar_categoria(datos["categoria"])
+        if not cat:
+            raise ErrorVenta(f"Escribe la categoría (máximo {LARGO_CATEGORIA} caracteres).")
+        # Si ya existe con otras mayúsculas ("bebidas"), se usa la que ya está para no duplicarla.
+        for p in productos(t):
+            existente = categoria_de(p)
+            if existente.lower() == cat.lower():
+                cat = existente
+                break
+        c["categoria"] = cat
     if datos.get("codigo") not in (None, ""):
         c["codigo"] = codigo_barras(datos["codigo"])
         otro = producto_por_codigo(t, c["codigo"])

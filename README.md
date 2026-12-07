@@ -210,6 +210,18 @@ Si la app dice "Clave de la tienda incorrecta", revisa que exista `/cuadre/clave
 
 ---
 
+## Copia para jueces (demo pública)
+
+Es otro despliegue igual, con su propia tabla, su propia API key de Pey y su propia clave, para que quien pruebe la demo no toque los datos del negocio. Se llama `CuadreDemo` y solo se crea si se pide.
+
+1. En `portal.pey.mx/developers`, crea una API key nueva llamada **CUADRE-DEMO** (cada key admite un solo webhook).
+2. En Parameter Store (us-east-2) crea, como **SecureString**: `/cuadre-demo/pey-api-key` (la key CUADRE-DEMO) y `/cuadre-demo/clave-tienda` (la clave que les darás a los jueces).
+3. `cdk deploy -c demo=si CuadreDemo` y copia **AppUrl** y **PeyWebhookUrl**.
+4. Registra **PeyWebhookUrl** en la key CUADRE-DEMO y guarda su secreto como `/cuadre-demo/pey-webhook-secret`.
+5. `python scripts\sembrar_datos.py --stack CuadreDemo` para cargar el catálogo y los días simulados.
+
+`cdk deploy` a secas sigue desplegando solo `CuadreStack`.
+
 ## Limitaciones y siguientes pasos
 
 - **Cada tendero necesita su propia cuenta de cobro en Pey**, porque el dinero llega a quien genera el cobro. En la demo, el cobro llega a la cuenta del autor.

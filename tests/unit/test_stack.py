@@ -84,3 +84,16 @@ def test_rutas_del_inventario(plantilla):
     metodos = {(m["Properties"]["HttpMethod"], m["Properties"]["ResourceId"].get("Ref", "raiz") if isinstance(m["Properties"]["ResourceId"], dict) else "raiz")
                for m in plantilla.find_resources("AWS::ApiGateway::Method").values()}
     assert sum(1 for m, _ in metodos if m == "POST") >= 10
+
+
+def test_copia_demo_usa_sus_propios_secretos_y_nombre():
+    app = cdk.App(context={"cuadre:titular_cuenta": "TITULAR DE PRUEBA SA"})
+    demo = Template.from_stack(CuadreStack(app, "Demo", env=cdk.Environment(region="us-east-2"),
+                                           ssm_prefix="/cuadre-demo", comercio="Tienda de prueba Cuadre"))
+    demo.has_resource_properties("AWS::Lambda::Function", {
+        "Handler": "api.handler",
+        "Environment": {"Variables": Match.object_like({
+            "SSM_PREFIX": "/cuadre-demo", "COMERCIO_NOMBRE": "Tienda de prueba Cuadre"})},
+    })
+    texto = str(demo.to_json())
+    assert "/cuadre-demo/pey-api-key" in texto and "parameter/cuadre/" not in texto

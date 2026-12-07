@@ -22,12 +22,13 @@ import tienda  # noqa: E402
 
 REGION = "us-east-2"
 STACK = "CuadreStack"
+STACK_ELEGIDO = STACK  # --stack CuadreDemo para la copia de jueces
 
 
 def nombre_tabla() -> str:
     import boto3
     cf = boto3.client("cloudformation", region_name=REGION)
-    salidas = cf.describe_stacks(StackName=STACK)["Stacks"][0].get("Outputs", [])
+    salidas = cf.describe_stacks(StackName=STACK_ELEGIDO)["Stacks"][0].get("Outputs", [])
     for s in salidas:
         if s["OutputKey"] == "TableName":
             return s["OutputValue"]
@@ -78,7 +79,10 @@ def historial(catalogo: list[dict], hoy: date, dias: int = 14, semilla: int = 20
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--reiniciar-catalogo", action="store_true")
+    ap.add_argument("--stack", default=STACK, help="CuadreDemo para la copia de jueces")
     args = ap.parse_args()
+    global STACK_ELEGIDO
+    STACK_ELEGIDO = args.stack
 
     import boto3
     from botocore.exceptions import ClientError

@@ -36,11 +36,14 @@ def titular_obligatorio(app) -> str:
 
 class CuadreStack(Stack):
 
-    def __init__(self, scope: Construct, construct_id: str, **kwargs) -> None:
+    def __init__(self, scope: Construct, construct_id: str, *, ssm_prefix: str = SSM_PREFIX,
+                 comercio: str | None = None, **kwargs) -> None:
+        """ssm_prefix y comercio permiten una copia aparte (p. ej. la demo para jueces) con su
+        propia tabla, su propia API key de Pey y su propia clave, sin tocar la del negocio."""
         super().__init__(scope, construct_id, **kwargs)
 
         ctx = self.node.try_get_context
-        comercio = ctx("cuadre:comercio_nombre") or "Mi tienda"
+        comercio = comercio or ctx("cuadre:comercio_nombre") or "Mi tienda"
         titular = " ".join(str(ctx(CLAVE_TITULAR) or "").split())
 
         tabla = dynamodb.Table(
@@ -57,7 +60,7 @@ class CuadreStack(Stack):
 
         entorno = {
             "TABLE_NAME": tabla.table_name,
-            "SSM_PREFIX": SSM_PREFIX,
+            "SSM_PREFIX": ssm_prefix,
             "COMERCIO_NOMBRE": comercio,
             "TITULAR_CUENTA": titular,
             "COMISION_TARJETA": str(ctx("cuadre:comision_tarjeta") or "0.0399"),
@@ -90,7 +93,7 @@ class CuadreStack(Stack):
             tabla.grant_read_write_data(fn)
             for nombre in params:
                 ssm.StringParameter.from_secure_string_parameter_attributes(
-                    self, f"{id_}-{nombre}", parameter_name=f"{SSM_PREFIX}/{nombre}",
+                    self, f"{id_}-{nombre}", parameter_name=f"{ssm_prefix}/{nombre}",
                 ).grant_read(fn)
             return fn
 

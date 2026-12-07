@@ -15,11 +15,12 @@ Cuadre reutiliza piezas de **Cobrado**, otro proyecto mío que también se const
 
 ## Qué se construyó para Cuadre (6 dic 2026 en adelante)
 
-- La lógica de negocio (`lambda/tienda.py`): ventas, aplicación atómica de pagos, existencias, resurtido por revisión periódica, compras como gasto y resumen del día.
+- La lógica de negocio (`lambda/tienda.py`): ventas, aplicación atómica de pagos, existencias, resurtido por revisión periódica, compras como gasto, resumen del día, corte de caja, historial de ventas, catálogo editable con categorías y servicios, y el enlace del celular como escáner.
 - La API del tendero (`lambda/api.py`) y el webhook (`lambda/webhook.py`).
-- La página del tendero (fuente legible en `web/pagina.src.html`, armada en `lambda/pagina.html` con `web/construir.py`): Vender, Surtir y Resumen. Rediseño completo del 7 dic 2026 (sistema de diseño propio, íconos SVG y logotipo dibujados para Cuadre).
+- La página del tendero (fuente legible en `web/pagina.src.html`, armada en `lambda/pagina.html` con `web/construir.py`): Vender, Surtir, Resumen e Inventario. Rediseño completo del 7 dic 2026 (sistema de diseño propio, íconos SVG y logotipo dibujados para Cuadre).
 - El stack `CuadreStack`, el script de datos simulados y las pruebas del flujo completo.
-- La integración con la API de Pey (`/codi/qr` + webhook), que es nueva para este proyecto: tiene su propia API key, su propio webhook y su propia lógica de aplicación de pagos.
+- La integración con la API de Pey (`/codi/qr`, `/codi/pn` y webhooks), que es nueva para este proyecto: tiene su propia API key, su propio webhook y su propia lógica de aplicación de pagos.
+- La copia para jueces (`CuadreDemo`), con su propia tabla, API key y clave.
 
 ## Terceros
 

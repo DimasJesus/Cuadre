@@ -106,13 +106,22 @@ class CuadreStack(Stack):
                 throttling_rate_limit=20,
                 throttling_burst_limit=40,
                 method_options={"/api/ventas/POST": limite_cobro,
+                                "/api/escaner/vincular/POST": limite_cobro,
                                 "/api/ventas/{id}/celular/POST": limite_cobro},
             ),
         )
         integ = apigw.LambdaIntegration(api_fn)
         api.root.add_method("GET", integ)
         raiz = api.root.add_resource("api")
-        raiz.add_resource("productos").add_method("GET", integ)
+        productos = raiz.add_resource("productos")
+        productos.add_method("GET", integ)
+        productos.add_resource("{id}").add_resource("codigo").add_method("POST", integ)
+        escaner = raiz.add_resource("escaner")
+        escaner.add_method("POST", integ)
+        escaner.add_resource("vincular").add_method("POST", integ)
+        sesion = escaner.add_resource("{sesion}")
+        sesion.add_method("GET", integ)
+        sesion.add_method("POST", integ)
         ventas = raiz.add_resource("ventas")
         ventas.add_method("POST", integ)
         venta = ventas.add_resource("{id}")

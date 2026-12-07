@@ -73,3 +73,8 @@ def test_cobro_al_celular_tiene_ruta_limite_y_vigencia(plantilla):
     })
     plantilla.has_resource_properties("AWS::Lambda::Function", {
         "Handler": "api.handler", "Environment": {"Variables": Match.object_like({"VIGENCIA_PN": "360"})}})
+
+
+def test_rutas_del_escaner(plantilla):
+    partes = {r["Properties"]["PathPart"] for r in plantilla.find_resources("AWS::ApiGateway::Resource").values()}
+    assert {"escaner", "vincular", "{sesion}", "codigo"} <= partes

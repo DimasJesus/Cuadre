@@ -13,6 +13,9 @@ Modelo de datos (pk / sk):
 - "UD#<id_producto>"/ <AAAA-MM-DD>   -> unidades vendidas por producto y día (pronóstico)
 - "DIA"             / <AAAA-MM-DD>   -> totales del día: ingresos, costo_vendido, compras...
 - "COMPRA"          / <fecha>#<ts>#<id> -> compras al proveedor (gastos)
+- "ESCS#<sesion>"   / "S"            -> celular conectado como escáner a una computadora (vence en horas)
+- "VINC#<6 dígitos>"/ "V"            -> código para ligar el celular con esa sesión (vence en minutos)
+- "ESC#<sesion>"    / <ms>#<rand>    -> códigos leídos por el celular, en orden (ttl de un día)
 
 Reglas que no se rompen (poka-yoke):
 - El total de una venta SIEMPRE se calcula aquí con los precios del catálogo; el navegador
@@ -697,6 +700,127 @@ def _pago_extra(t, put_pago: dict, venta: dict) -> str:
             return "duplicado"
         raise
     return "pago_extra"
+
+
+# ---------------------------------------------------------------- celular como escáner
+
+import re as _re  # noqa: E402
+
+_CODIGO_BARRAS = _re.compile(r"^[0-9A-Za-z-]{4,32}$")
+VIGENCIA_VINCULO = 10 * 60          # el código de 6 dígitos sirve 10 minutos
+VIGENCIA_SESION = 12 * 3600         # la conexión dura la jornada
+SEGUNDOS_CONECTADO = 90             # el celular avisa cada 30 s que sigue ahí
+
+
+def codigo_barras(valor) -> str:
+    texto = valor.strip() if isinstance(valor, str) else ""
+    if not _CODIGO_BARRAS.match(texto):
+        raise ErrorVenta("Código de barras inválido.")
+    return texto
+
+
+def crear_sesion_escaner(t) -> dict:
+    """La computadora pide conectar un celular: sesión nueva + código de 6 dígitos."""
+    import secrets
+    from botocore.exceptions import ClientError
+    ts = ahora()
+    sesion = secrets.token_hex(16)
+    t.put_item(Item={"pk": f"ESCS#{sesion}", "sk": "S", "creada": ts, "vence": ts + VIGENCIA_SESION,
+                     "ttl": ts + VIGENCIA_SESION + 86400})
+    for _ in range(8):
+        codigo = f"{secrets.randbelow(1_000_000):06d}"
+        try:
+            t.put_item(Item={"pk": f"VINC#{codigo}", "sk": "V", "sesion": sesion, "vence": ts + VIGENCIA_VINCULO,
+                             "ttl": ts + VIGENCIA_VINCULO + 3600},
+                       ConditionExpression="attribute_not_exists(pk) OR vence < :ahora",
+                       ExpressionAttributeValues={":ahora": ts})
+            return {"sesion": sesion, "codigo": codigo, "vence_codigo": ts + VIGENCIA_VINCULO}
+        except ClientError as e:
+            if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
+                raise
+    raise ErrorVenta("No se pudo generar el código. Intenta de nuevo.")
+
+
+def vincular_escaner(t, codigo) -> str:
+    """El celular escribe el código de 6 dígitos: regresa la sesión y la marca conectada."""
+    if not isinstance(codigo, str) or not _re.match(r"^\d{6}$", codigo.strip()):
+        raise ErrorVenta("Escribe los 6 dígitos que muestra la computadora.")
+    item = t.get_item(Key={"pk": f"VINC#{codigo.strip()}", "sk": "V"}).get("Item")
+    if not item or int(item.get("vence", 0)) < ahora():
+        raise ErrorVenta("Ese código no existe o ya venció. Pide uno nuevo en la computadora.")
+    t.delete_item(Key={"pk": f"VINC#{codigo.strip()}", "sk": "V"})   # se usa una sola vez
+    sesion = item["sesion"]
+    marcar_conectado(t, sesion)
+    return sesion
+
+
+def _sesion_vigente(t, sesion: str) -> dict:
+    item = t.get_item(Key={"pk": f"ESCS#{sesion}", "sk": "S"}).get("Item") if sesion else None
+    if not item or int(item.get("vence", 0)) < ahora():
+        raise ErrorVenta("La conexión con la computadora terminó. Vuelve a conectar.")
+    return item
+
+
+def marcar_conectado(t, sesion: str) -> None:
+    _sesion_vigente(t, sesion)
+    t.update_item(Key={"pk": f"ESCS#{sesion}", "sk": "S"}, UpdateExpression="SET conectado_en = :ts",
+                  ExpressionAttributeValues={":ts": ahora()})
+
+
+def registrar_lectura(t, sesion: str, codigo) -> dict:
+    codigo = codigo_barras(codigo)
+    _sesion_vigente(t, sesion)
+    import secrets
+    ms = int(_reloj() * 1000)
+    sk = f"{ms:015d}#{secrets.token_hex(3)}"
+    t.put_item(Item={"pk": f"ESC#{sesion}", "sk": sk, "codigo": codigo, "ttl": ahora() + 86400})
+    t.update_item(Key={"pk": f"ESCS#{sesion}", "sk": "S"}, UpdateExpression="SET conectado_en = :ts",
+                  ExpressionAttributeValues={":ts": ahora()})
+    p = producto_por_codigo(t, codigo)
+    return {"id": sk, "codigo": codigo, "producto": p["nombre"] if p else None}
+
+
+def lecturas(t, sesion: str, desde: str | None) -> dict:
+    """Lo que la computadora no ha recibido (sk > desde) y si el celular sigue conectado."""
+    from boto3.dynamodb.conditions import Key
+    item = _sesion_vigente(t, sesion)
+    cond = Key("pk").eq(f"ESC#{sesion}")
+    if desde:
+        cond = cond & Key("sk").gt(str(desde)[:40])
+    r = t.query(KeyConditionExpression=cond, Limit=50)
+    conectado_en = int(item.get("conectado_en", 0))
+    return {"conectado": bool(conectado_en) and ahora() - conectado_en <= SEGUNDOS_CONECTADO,
+            "lecturas": [{"id": i["sk"], "codigo": i["codigo"]} for i in r.get("Items", [])]}
+
+
+def cerrar_sesion_escaner(t, sesion: str) -> None:
+    t.update_item(Key={"pk": f"ESCS#{sesion}", "sk": "S"}, UpdateExpression="SET vence = :ts",
+                  ConditionExpression="attribute_exists(pk)", ExpressionAttributeValues={":ts": ahora() - 1})
+
+
+def producto_por_codigo(t, codigo: str) -> dict | None:
+    for p in productos(t):
+        if p.get("codigo") == codigo:
+            return p
+    return None
+
+
+def asignar_codigo(t, producto_id: str, codigo) -> dict:
+    """Guarda el código de barras de un producto (al escanear uno que no se conocía)."""
+    from botocore.exceptions import ClientError
+    codigo = codigo_barras(codigo)
+    otro = producto_por_codigo(t, codigo)
+    if otro and otro["sk"] != producto_id:
+        raise ErrorVenta(f"Ese código ya es de {otro['nombre']}.")
+    try:
+        r = t.update_item(Key={"pk": "PROD", "sk": producto_id}, UpdateExpression="SET codigo = :c",
+                          ConditionExpression="attribute_exists(pk)", ExpressionAttributeValues={":c": codigo},
+                          ReturnValues="ALL_NEW")
+    except ClientError as e:
+        if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
+            raise
+        raise ErrorVenta("Ese producto ya no existe en el catálogo.") from None
+    return vista_producto(r["Attributes"])
 
 
 # ---------------------------------------------------------------- compras (gastos)

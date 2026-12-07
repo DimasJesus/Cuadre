@@ -14,6 +14,13 @@ Rutas:
   POST /api/compras              {proveedor, items:[{id,cantidad,costo_unitario?}]}
   GET  /api/resumen?fecha=AAAA-MM-DD
 
+Celular como escáner de la computadora:
+  POST /api/escaner                      la computadora pide conectar: {sesion, codigo (6 dígitos)}
+  POST /api/escaner/vincular             {codigo} el celular se liga a esa sesión
+  GET  /api/escaner/{sesion}?desde=      la computadora recoge lo escaneado y si el celular sigue conectado
+  POST /api/escaner/{sesion}             {codigo} lectura del celular · {hola:true} sigue conectado · {cerrar:true}
+  POST /api/productos/{id}/codigo        {codigo} guarda el código de barras de un producto
+
 Todas las rutas /api/* exigen el encabezado X-Cuadre-Clave (parámetro SSM clave-tienda).
 """
 import hmac
@@ -30,6 +37,7 @@ from http_utils import encabezados, json_resp, log
 
 _FECHA = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _ID = re.compile(r"^[0-9a-f]{32}$")
+_PROD_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 _pey = None
 _plantilla = None
 
@@ -187,6 +195,31 @@ def handler(event, context):
                 anulada = tienda.anular_venta(t, venta_id)
                 log(msg="venta anulada", venta=venta_id, numero=anulada["numero"])
                 return json_resp(200, tienda.vista_venta(anulada))
+        if recurso == "/api/escaner" and metodo == "POST":
+            return json_resp(201, tienda.crear_sesion_escaner(t))
+        if recurso == "/api/escaner/vincular" and metodo == "POST":
+            return json_resp(200, {"sesion": tienda.vincular_escaner(t, _json_body(event).get("codigo"))})
+        if recurso == "/api/escaner/{sesion}":
+            sesion = params.get("sesion", "")
+            if not _ID.match(sesion):
+                return json_resp(404, {"error": "Conexión no encontrada."})
+            if metodo == "GET":
+                desde = (event.get("queryStringParameters") or {}).get("desde")
+                return json_resp(200, tienda.lecturas(t, sesion, desde))
+            if metodo == "POST":
+                datos = _json_body(event)
+                if datos.get("cerrar") is True:
+                    tienda.cerrar_sesion_escaner(t, sesion)
+                    return json_resp(200, {"ok": True})
+                if datos.get("hola") is True:
+                    tienda.marcar_conectado(t, sesion)
+                    return json_resp(200, {"ok": True})
+                return json_resp(201, tienda.registrar_lectura(t, sesion, datos.get("codigo")))
+        if recurso == "/api/productos/{id}/codigo" and metodo == "POST":
+            pid = params.get("id", "")
+            if not _PROD_ID.match(pid):
+                return json_resp(404, {"error": "Producto no encontrado."})
+            return json_resp(200, tienda.asignar_codigo(t, pid, _json_body(event).get("codigo")))
         if metodo == "GET" and recurso == "/api/surtir":
             return json_resp(200, tienda.plan_resurtido(t))
         if metodo == "POST" and recurso == "/api/compras":

@@ -1,0 +1,6 @@
+{
+  "dependencies": {
+    "csso": "^5.0.5",
+    "terser": "^5.51.4"
+  }
+}

@@ -48,6 +48,7 @@ flowchart LR
 - **AWS CDK (Python):** API Gateway, 2 Lambdas en Python 3.13 y 1 tabla de DynamoDB (región us-east-2).
 - **Secretos en SSM Parameter Store** (SecureString): `/cuadre/pey-api-key`, `/cuadre/pey-webhook-secret`, `/cuadre/clave-tienda`. No hay ningún secreto en el código.
 - Las Lambdas solo usan la librería estándar de Python y boto3, así que no hay dependencias que empaquetar.
+- **La página** es un solo archivo (`lambda/pagina.html`) que sirve la Lambda, sin nada externo. Su versión legible está en `web/pagina.src.html`; `python web/construir.py` incrusta las fuentes y comprime el CSS y el JavaScript (de ~237 KB a ~184 KB). Para cambiar la página: edita `web/pagina.src.html`, corre `cd web && npm ci && cd ..` una vez y luego `python web/construir.py`.
 
 ## Reglas a prueba de errores (poka-yoke)
 

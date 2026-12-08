@@ -67,7 +67,7 @@
       "proveedor": "Bimbo",
       "dias_entre_visitas": 2,
       "visita_hace_dias": 0,
-      "unidades_por_caja": 6,
+      "unidades_por_caja": 1,
       "orden": 5,
       "demanda_simulada": 4
     },
@@ -137,7 +137,7 @@
       "proveedor": "Hielo local",
       "dias_entre_visitas": 2,
       "visita_hace_dias": 1,
-      "unidades_por_caja": 10,
+      "unidades_por_caja": 1,
       "orden": 10,
       "demanda_simulada": 4
     },

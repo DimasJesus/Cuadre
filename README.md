@@ -95,11 +95,11 @@ Los factores se "encogen" hacia 1 con pocos datos (3 pseudo-observaciones) y con
 
 | Forma de pedir | Piezas perdidas | Ganancia perdida | Días-producto sin existencia | Inventario promedio (a costo) |
 |---|---|---|---|---|
-| Reponer lo vendido ("a ojo") | 251 | $1,228 | 66 | $5,791 |
-| Cuadre, promedio simple | 19 | $101 | 7 | $7,373 |
-| Cuadre, semana y quincena | 19 | $103 | 7 | $7,327 |
+| Reponer lo vendido ("a ojo") | 202 | $846 | 54 | $5,401 |
+| Cuadre, promedio simple | 20 | $111 | 7 | $7,167 |
+| Cuadre, semana y quincena | 20 | $113 | 7 | $7,123 |
 
-Lectura honesta: en esta simulación Cuadre deja **89 % menos días sin producto** y recupera unos **$1,124 de ganancia en 90 días**, a cambio de tener **27 % más inventario** (unos $1,500 a costo). El modelo con semana y quincena empata al promedio simple en faltantes; su ventaja aquí es pequeña (un poco menos de inventario) y, sobre todo, que explica el porqué ("En quincena vendes 28 % más"). Son supuestos, no mediciones: el resultado depende de la demanda y los repartidores que se simulan.
+Lectura honesta: en esta simulación Cuadre deja **86 % menos días sin producto** y recupera unos **$730 de ganancia en 90 días**, a cambio de tener **32 % más inventario** (unos $1,700 a costo). El modelo con semana y quincena empata al promedio simple en faltantes; su ventaja aquí es pequeña (un poco menos de inventario) y, sobre todo, que explica el porqué ("En quincena vendes 28 % más"). Son supuestos, no mediciones: el resultado depende de la demanda y los repartidores que se simulan.
 
 ## Datos simulados
 
@@ -111,7 +111,7 @@ Para que el pedido sugerido funcione desde el primer minuto de la demo, `scripts
 python -m pytest -q
 ```
 
-Son 244 pruebas con AWS simulado (moto) y un servidor falso de Pey, sin llamadas reales. Cubren:
+Son 245 pruebas con AWS simulado (moto) y un servidor falso de Pey, sin llamadas reales. Cubren:
 - firma del webhook, avisos duplicados, pagos con monto distinto, pagos extra y la carrera entre dos pagos casi simultáneos;
 - vencimiento, cancelación y fallas de Pey;
 - validaciones de ventas y compras;
@@ -153,7 +153,7 @@ pip install -r requirements.txt -r requirements-dev.txt
 python -m pytest -q
 ```
 
-Debe terminar con **244 passed**. Si `Activate.ps1` marca un error de permisos, corre una vez `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` y vuelve a intentarlo.
+Debe terminar con **245 passed**. Si `Activate.ps1` marca un error de permisos, corre una vez `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` y vuelve a intentarlo.
 
 ### 2. Nombre de la tienda y titular
 

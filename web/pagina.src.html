@@ -242,7 +242,7 @@ body.con-barra .principal { padding-bottom: calc(var(--alto-tab) + var(--alto-ba
 .voz-estado { font-weight: 700; }
 .voz-texto { font-size: var(--t-18); color: var(--tinta-2); min-height: 1.5em; }
 .voz-duda { border-top: 1px solid var(--linea); padding-top: var(--e-2); display: grid; gap: var(--e-1); }
-.btn-solo-ico { width: 52px; padding: 0; }
+.btn-solo-ico { width: 52px; padding: 0; flex: none; }
 .escaner-estado { display: flex; align-items: center; gap: var(--e-3); margin-top: var(--e-3); padding: var(--e-2) var(--e-2) var(--e-2) var(--e-4); border-radius: var(--r-2); background: var(--verde-fondo); color: var(--verde); font-weight: 700; font-size: var(--t-14); }
 .escaner-estado.off { background: var(--ambar-fondo); color: var(--ambar); }
 .escaner-estado .txt { flex: 1; min-width: 0; }
@@ -562,7 +562,7 @@ body.con-barra .principal { padding-bottom: calc(var(--alto-tab) + var(--alto-ba
 .recibir-ayuda { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--e-2) var(--e-4); margin-bottom: var(--e-3); }
 .recibir-ayuda .nota { max-width: 52ch; }
 .recibir-pie { position: sticky; bottom: calc(var(--alto-tab) + var(--inf) + var(--e-2)); z-index: 5; margin-top: var(--e-4); padding: var(--e-3) var(--e-3) var(--e-3) var(--e-4); display: grid; gap: var(--e-2); box-shadow: var(--sombra-2); }
-.recibir-fila { display: flex; align-items: center; justify-content: space-between; gap: var(--e-3); }
+.recibir-fila { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--e-3); }
 .recibir-total { display: grid; }
 .recibir-total .etq { color: var(--tinta-2); }
 .recibir-total .cifra { font-size: var(--t-22); line-height: 1.1; white-space: nowrap; }
@@ -650,6 +650,8 @@ button.mas-fila:last-child { border-bottom: 0; }
 button.mas-fila:hover { background: var(--rojo-fondo); }
 .mas-fila .ico { color: var(--tinta-2); }
 button.mas-fila .ico { color: var(--rojo); }
+#mas-recorrido, #mas-recorrido .ico { color: var(--tinta); }
+#mas-recorrido:hover { background: var(--papel); }
 .mas-tit { font-weight: 700; }
 .mas-sub { color: var(--tinta-2); font-size: var(--t-14); }
 details.mas-fila { display: block; }
@@ -1334,7 +1336,7 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
     if (p.prueba) return { txt: "Para probar el cobro con CoDi", poco: false };
     if (p.servicio) return { txt: "Servicio", poco: false };
     var n = p.existencia;
-    if (n <= 0) return { txt: "Sin existencias", poco: true };
+    if (n <= 0) return { txt: "Agotado", poco: true };
     var poco = (p.alcanza_dias !== null && p.alcanza_dias !== undefined) ? p.alcanza_dias < 1 : n <= 3;
     return { txt: "Quedan " + n + (poco ? ", se acaba hoy" : ""), poco: poco };
   }
@@ -2041,7 +2043,7 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
     (v.alertas_resurtido || []).forEach(function (a) {
       var pide = a.cajas_sugeridas ? "Pide " + plural(a.cajas_sugeridas, "caja", "cajas") + " (" + a.unidades_sugeridas + ")." : "";
       margen.appendChild(h("div", { clase: "aviso aviso-ambar" }, icono("alerta"),
-        h("span", { texto: a.nombre + " se acaba antes de que venga el repartidor. " + pide })));
+        h("span", { texto: (a.alcanza_dias !== null && a.alcanza_dias <= 0 ? "Ya no te queda " + a.nombre + ". " : a.nombre + " se acaba antes de que venga el repartidor. ") + pide })));
     });
     var cierre = h("p", { clase: "cierre", "aria-hidden": "true" });
     var nueva = h("button", { type: "button", clase: "btn btn-blanco btn-lg btn-bloque", onclick: function () { obj.cerrar(); } }, icono("vender"), "Nueva venta");
@@ -2236,7 +2238,7 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
   function pintarRecibir(c) {
     var pagoCon = "efectivo";
     var pagoChips = h("div", { clase: "chips", role: "radiogroup", "aria-label": "¿Cómo le pagaste?" });
-    [["efectivo", "Le pagué con efectivo de la caja"], ["otro", "Transferencia u otra forma"]].forEach(function (op) {
+    [["efectivo", "Efectivo de la caja"], ["otro", "Transferencia u otra"]].forEach(function (op) {
       pagoChips.appendChild(h("button", { type: "button", clase: "chip", role: "radio", "aria-checked": op[0] === pagoCon ? "true" : "false", texto: op[1],
         onclick: function (e) { pagoCon = op[0]; pagoChips.querySelectorAll(".chip").forEach(function (b) { b.setAttribute("aria-checked", b === e.currentTarget ? "true" : "false"); }); } }));
     });
@@ -2387,7 +2389,7 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
         h("div", { clase: "ef-col" },
           h("div", { clase: "campo" }, h("label", { "for": "c-fondo", texto: "¿Con cuánto abriste la caja?" }), fondo),
           asiento("Ventas en efectivo de hoy", h("span", { clase: "cifra", texto: "+" + dinero(d.ventas_efectivo) })),
-          asiento("Pagos a proveedores con efectivo", h("span", { clase: "cifra", texto: "−" + dinero(d.compras_efectivo) }), "menos"),
+          asiento("Pagos a proveedores con efectivo", h("span", { clase: "cifra", texto: (Number(d.compras_efectivo) > 0 ? "−" : "") + dinero(d.compras_efectivo) }), "menos"),
           asiento("Debería haber", esperadoEl, "final"),
           d.simulado ? h("p", { clase: "nota", texto: "Este día tiene datos simulados de ejemplo." }) : null),
         h("div", { clase: "ef-col" },
@@ -2540,7 +2542,7 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
       cont.appendChild(h("div", { clase: "inv-fila" },
         h("span", { clase: "inv-nombre" }, h("span", { texto: p.nombre }), h("span", { clase: "etiqueta etiqueta-sim", texto: p.prueba ? "Prueba" : p.categoria })),
         h("span", { clase: "inv-datos" },
-          h("span", { clase: !p.servicio && p.existencia <= 0 ? "bajo" : null, texto: p.servicio ? "Servicio" : "Quedan " + p.existencia }),
+          h("span", { clase: !p.servicio && p.existencia <= 0 ? "bajo" : null, texto: p.servicio ? "Servicio" : p.existencia < 0 ? "Agotado (vendiste " + (-p.existencia) + " de más)" : "Quedan " + p.existencia }),
           " · Precio " + dinero(p.precio) + " · Costo " + dinero(p.costo) + (m.mal ? " · ¡pierdes!" : "") + " · " + (p.codigo ? "Código " + p.codigo : "Sin código")),
         h("button", { type: "button", clase: "btn btn-secundario btn-chico", "aria-label": "Editar " + p.nombre, onclick: function () { formProducto(p, null); } }, icono("editar"), "Editar")));
     });
@@ -2636,16 +2638,132 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
   }
   // ---------------------------------------------------------------- escáner: cámara del celular, conexión con la computadora y códigos nuevos
   var FORMATOS = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39"];
-  var hayCamara = "BarcodeDetector" in window && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
-  function productoPorCodigo(codigo) { for (var i = 0; i < catalogo.length; i++) if (catalogo[i].codigo === codigo) return catalogo[i]; return null; }
+  // Solo en celulares y tabletas (en la computadora está «Conectar celular»).
+  var hayCamara = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) && matchMedia("(pointer: coarse)").matches;
+  function productoPorCodigo(codigo) {
+    // UPC-A (12 dígitos) y su forma EAN-13 con 0 al inicio son el mismo producto.
+    var otros = [codigo];
+    if (/^0\d{12}$/.test(codigo)) otros.push(codigo.slice(1));
+    if (/^\d{12}$/.test(codigo)) otros.push("0" + codigo);
+    for (var i = 0; i < catalogo.length; i++) if (otros.indexOf(catalogo[i].codigo) >= 0) return catalogo[i];
+    return null;
+  }
 
-  // Cámara con lector integrado (Android Chrome). alLeer(codigo) se llama una vez por código cada 1.5 s.
+  // @lector-inicio  Lector propio de EAN-13 / UPC-A / EAN-8 para navegadores sin BarcodeDetector
+  // (iPhone: Safari y Chrome usan el mismo motor). Lee renglones de la imagen, mide el ancho de
+  // barras y espacios, los compara con las tablas del estándar y valida el dígito verificador.
+  var LECTOR = (function () {
+    var L = ["3211", "2221", "2122", "1411", "1132", "1231", "1114", "1312", "1213", "3112"].map(function (x) { return x.split("").map(Number); });
+    var G = L.map(function (p) { return p.slice().reverse(); });
+    var PARIDAD = ["LLLLLL", "LLGLGG", "LLGGLG", "LLGGGL", "LGLLGG", "LGGLLG", "LGGGLL", "LGLGLG", "LGLGGL", "LGGLGL"];
+    function digito(w, tablas) {
+      var t = w[0] + w[1] + w[2] + w[3], mejor = null;
+      tablas.forEach(function (tabla, k) {
+        tabla.forEach(function (p, d) {
+          var e = 0;
+          for (var j = 0; j < 4; j++) { var x = w[j] * 7 / t - p[j]; e += x * x; }
+          if (!mejor || e < mejor.e) mejor = { d: d, k: k, e: e };
+        });
+      });
+      return mejor && mejor.e < 1.2 ? mejor : null;
+    }
+    function verifica(ds) {
+      var n = ds.length, s = 0;
+      for (var i = 0; i < n - 1; i++) s += ds[n - 2 - i] * (i % 2 === 0 ? 3 : 1);
+      return (10 - s % 10) % 10 === ds[n - 1];
+    }
+    function guarda(r, i, n, mod) {
+      for (var j = 0; j < n; j++) { var m = r[i + j] / mod; if (m < 0.4 || m > 2.2) return false; }
+      return true;
+    }
+    // r = anchos de los tramos (empieza en barra), desde i. digitos = 8 o 13.
+    function intentar(r, i, digitos) {
+      var mitad = digitos === 13 ? 6 : 4, total = 3 + mitad * 4 + 5 + mitad * 4 + 3;
+      if (i + total > r.length) return null;
+      var suma = 0;
+      for (var j = 0; j < total; j++) suma += r[i + j];
+      var mod = suma / (digitos === 13 ? 95 : 67);
+      if (i > 0 && r[i - 1] < 3 * mod) return null;                       // zona blanca antes
+      if (!guarda(r, i, 3, mod) || !guarda(r, i + 3 + mitad * 4, 5, mod) || !guarda(r, i + total - 3, 3, mod)) return null;
+      var izq = [], par = "", der = [];
+      for (var a = 0; a < mitad; a++) {
+        var x = digito(r.slice(i + 3 + a * 4, i + 7 + a * 4), digitos === 13 ? [L, G] : [L]);
+        if (!x) return null;
+        izq.push(x.d); par += x.k ? "G" : "L";
+      }
+      var base = i + 3 + mitad * 4 + 5;
+      for (var b = 0; b < mitad; b++) {
+        var y = digito(r.slice(base + b * 4, base + 4 + b * 4), [L]);
+        if (!y) return null;
+        der.push(y.d);
+      }
+      var ds = izq.concat(der);
+      if (digitos === 13) {
+        var primero = PARIDAD.indexOf(par);
+        if (primero < 0) return null;
+        ds.unshift(primero);
+      }
+      return verifica(ds) ? ds.join("") : null;
+    }
+    function tramos(fila) {
+      // Umbral local (promedio de una ventana) para aguantar luz dispareja.
+      var n = fila.length, win = Math.max(8, n >> 4), acum = [0], i;
+      for (i = 0; i < n; i++) acum.push(acum[i] + fila[i]);
+      var r = [], color = null, largo = 0;
+      for (i = 0; i < n; i++) {
+        var a = Math.max(0, i - win), b = Math.min(n, i + win);
+        var negro = fila[i] < (acum[b] - acum[a]) / (b - a) - 4;
+        if (color === null) { if (!negro) continue; color = true; largo = 0; }
+        if (negro === color) largo++; else { r.push(largo); color = negro; largo = 1; }
+      }
+      if (largo) r.push(largo);
+      return r;                                   // empieza en barra
+    }
+    function leerFila(fila) {
+      for (var vuelta = 0; vuelta < 2; vuelta++) {
+        var r = tramos(vuelta ? fila.slice().reverse() : fila);
+        for (var i = 0; i < r.length; i += 2) {
+          var c = intentar(r, i, 13) || intentar(r, i, 8);
+          if (c) return c;
+        }
+      }
+      return null;
+    }
+    // filas: arreglos de grises (0-255). Regresa el código si al menos dos renglones coinciden.
+    function leer(filas) {
+      var votos = {};
+      for (var k = 0; k < filas.length; k++) {
+        var c = leerFila(filas[k]);
+        if (c) { votos[c] = (votos[c] || 0) + 1; if (votos[c] >= 2) return c; }
+      }
+      return null;
+    }
+    return { leer: leer, leerFila: leerFila };
+  })();
+  // @lector-fin
+  function filasDeVideo(video, lienzo) {
+    var w = Math.min(960, video.videoWidth || 0), h = Math.round(w * (video.videoHeight || 1) / (video.videoWidth || 1));
+    if (!w || !h) return [];
+    lienzo.width = w; lienzo.height = h;
+    var cx = lienzo.getContext("2d", { willReadFrequently: true });
+    cx.drawImage(video, 0, 0, w, h);
+    var filas = [];
+    for (var k = -4; k <= 4; k++) {
+      var y = Math.round(h * (0.5 + k * 0.025)), d = cx.getImageData(0, y, w, 1).data, g = new Array(w);
+      for (var x = 0; x < w; x++) g[x] = (d[x * 4] * 3 + d[x * 4 + 1] * 6 + d[x * 4 + 2]) / 10;
+      filas.push(g);
+    }
+    return filas;
+  }
+
+  // Cámara: lector del navegador si existe (Android Chrome) o el propio (iPhone). alLeer(codigo) una vez por código cada 1.5 s.
   function abrirCamara(video, aviso, alLeer) {
     var flujo = null, activo = true, ultimo = "", cuando = 0, t = null;
     function mostrarAviso(msg) { vaciar(aviso).appendChild(h("p", { texto: msg })); aviso.hidden = false; }
-    if (!hayCamara) { mostrarAviso("Este celular no tiene lector de códigos en el navegador. Escribe el código abajo."); return { detener: function () {} }; }
-    var detector;
-    try { detector = new window.BarcodeDetector({ formats: FORMATOS }); } catch (e) { detector = new window.BarcodeDetector(); }
+    if (!hayCamara) { mostrarAviso("Este navegador no deja usar la cámara. Escribe el código abajo."); return { detener: function () {} }; }
+    var detector = null, lienzo = document.createElement("canvas");
+    if ("BarcodeDetector" in window) { try { detector = new window.BarcodeDetector({ formats: FORMATOS }); } catch (e) { try { detector = new window.BarcodeDetector(); } catch (e2) { detector = null; } } }
+    if (!detector) detector = { detect: function (v) { var c = LECTOR.leer(filasDeVideo(v, lienzo)); return Promise.resolve(c ? [{ rawValue: c }] : []); } };
     navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false }).then(function (f) {
       if (!activo) { f.getTracks().forEach(function (x) { x.stop(); }); return; }
       flujo = f; video.srcObject = f; video.setAttribute("playsinline", ""); video.muted = true;

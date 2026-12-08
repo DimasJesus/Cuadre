@@ -16,7 +16,7 @@ Además, muchas tiendas llevan sus cuentas en libreta. No saben con certeza cuá
 
 Una app web para el tendero donde **todo sale de las ventas**:
 
-1. **Vender.** El tendero toca los productos (o los escanea con un lector USB) y cobra con un **QR de CoDi** o en efectivo. Cuando el banco confirma el pago, Cuadre lo marca solo y le muestra **cuánto conservó de su ganancia frente a cobrar con tarjeta**. En ese mismo momento bajan las existencias y, si algún producto no alcanza hasta la próxima visita del repartidor, aparece el aviso.
+1. **Vender.** El tendero toca los productos, los escanea (lector USB, la cámara del celular o el celular conectado a la computadora) o **los dicta** («dos cocas de seiscientos y unas papas»: el navegador reconoce la voz y el servidor la interpreta solo con el catálogo, sin adivinar ni cobrar). Cobra con un **QR de CoDi**, con un **cobro al celular** del cliente o en efectivo. Si el aviso de pago tarda, Cuadre le pregunta a Pey directamente. Cuando el banco confirma el pago, Cuadre lo marca solo y le muestra **cuánto conservó de su ganancia frente a cobrar con tarjeta**. En ese mismo momento bajan las existencias y, si algún producto no alcanza hasta la próxima visita del repartidor, aparece el aviso.
 2. **Surtir.** Cuando llega el repartidor, Cuadre sugiere **cuántas cajas pedir** de cada producto según lo que se vende al día. Lo que llegó se registra como gasto y suma a las existencias.
 3. **Resumen.** Muestra la ganancia del día (ventas − costo de lo vendido), las compras a proveedores, las comisiones que no se pagaron y los productos más vendidos. Ya no hace falta la libreta.
 

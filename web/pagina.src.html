@@ -234,6 +234,10 @@ body.con-barra .principal { padding-bottom: calc(var(--alto-tab) + var(--alto-ba
 .buscador-fila { display: flex; gap: var(--e-2); align-items: stretch; }
 .buscador-fila .buscador { flex: 1 1 auto; min-width: 0; }
 .buscador-fila > .btn { min-height: 52px; border-radius: var(--r-2); }
+.voz { display: grid; gap: var(--e-2); padding-block: var(--e-2); }
+.voz-estado { font-weight: 700; }
+.voz-texto { font-size: var(--t-18); color: var(--tinta-2); min-height: 1.5em; }
+.voz-duda { border-top: 1px solid var(--linea); padding-top: var(--e-2); display: grid; gap: var(--e-1); }
 .btn-solo-ico { width: 52px; padding: 0; }
 .escaner-estado { display: flex; align-items: center; gap: var(--e-3); margin-top: var(--e-3); padding: var(--e-2) var(--e-2) var(--e-2) var(--e-4); border-radius: var(--r-2); background: var(--verde-fondo); color: var(--verde); font-weight: 700; font-size: var(--t-14); }
 .escaner-estado.off { background: var(--ambar-fondo); color: var(--ambar); }
@@ -735,6 +739,7 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
     <symbol id="i-basura" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4.5h6V7"/></symbol>
     <symbol id="i-editar" viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></symbol>
     <symbol id="i-camara" viewBox="0 0 24 24"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2.2l1.5-2h5.6l1.5 2h2.2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+    <symbol id="i-micro" viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5"/></symbol>
     <symbol id="i-retroceso" viewBox="0 0 24 24"><path d="M9 5.5h10.5a1.5 1.5 0 0 1 1.5 1.5v10a1.5 1.5 0 0 1-1.5 1.5H9L3 12z"/><path d="M11.5 9.5l5 5M16.5 9.5l-5 5"/></symbol>
   </defs>
 </svg>
@@ -796,10 +801,11 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
         <form class="buscador" id="form-busca" role="search" autocomplete="off">
           <svg class="ico" aria-hidden="true"><use href="#i-buscar"/></svg>
           <label for="busca" class="sr">Buscar producto o escanear código</label>
-          <input id="busca" class="entrada-texto" type="search" placeholder="Buscar producto o escanear" enterkeyhint="go" autocomplete="off" spellcheck="false">
+          <input id="busca" class="entrada-texto" type="search" placeholder="Buscar o escanear" enterkeyhint="go" autocomplete="off" spellcheck="false">
           <button type="button" class="btn-icono" id="limpiar-busca" aria-label="Borrar búsqueda" hidden><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button>
         </form>
         <button type="button" class="btn btn-secundario btn-solo-ico" id="btn-camara" aria-label="Escanear con la cámara" hidden><svg class="ico" aria-hidden="true"><use href="#i-camara"/></svg></button>
+        <button type="button" class="btn btn-secundario btn-solo-ico" id="btn-voz" aria-label="Dictar la venta" hidden><svg class="ico" aria-hidden="true"><use href="#i-micro"/></svg></button>
         <button type="button" class="btn btn-secundario" id="btn-conectar" hidden><svg class="ico" aria-hidden="true"><use href="#i-celular"/></svg>Conectar celular</button>
         </div>
         <div class="escaner-estado" id="escaner-estado" role="status" hidden><svg class="ico" aria-hidden="true"><use href="#i-celular"/></svg><span class="txt" id="escaner-txt"></span><button type="button" class="btn btn-fantasma btn-chico" id="escaner-accion"></button></div>
@@ -2708,6 +2714,70 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
   }
   $("btn-camara").hidden = !hayCamara;
   $("btn-camara").addEventListener("click", escanearAqui);
+
+  // ---------------------------------------------------------------- vender: dictar la venta
+  // El navegador reconoce la voz; el servidor solo interpreta el texto con el catálogo.
+  // Nada se cobra: lo dictado se suma a la cuenta y el tendero la revisa.
+  var Reconocer = window.SpeechRecognition || window.webkitSpeechRecognition;
+  function dictarVenta() {
+    var rec = null, estado = h("p", { clase: "voz-estado", "aria-live": "polite" }), oido = h("p", { clase: "voz-texto" });
+    var resultado = h("div", { clase: "voz-resultado", "aria-live": "polite" });
+    var obj = abrirCapa({ etiqueta: "t-voz", alCerrar: function () { if (rec) try { rec.abort(); } catch (e) {} } });
+    var otra = h("button", { type: "button", clase: "btn btn-secundario btn-bloque", onclick: escuchar }, icono("micro"), "Dictar otra vez");
+    obj.caja.appendChild(cabHoja("t-voz", "Dictar la venta", obj));
+    obj.caja.appendChild(h("div", { clase: "voz" }, estado, oido, resultado,
+      h("p", { clase: "nota", texto: "Ejemplo: «dos cocas de seiscientos y unas papas». Se agrega a la cuenta; tú cobras." })));
+    obj.caja.appendChild(h("div", { clase: "hoja-pie" }, otra,
+      h("button", { type: "button", clase: "btn btn-primario btn-lg btn-bloque", onclick: function () { obj.cerrar(); verCuenta(); } }, icono("check"), "Listo, ver cuenta")));
+    function nombre(id) { var p = producto(id); return p ? p.nombre : id; }
+    function interpretar(texto) {
+      estado.textContent = "Buscando en tu catálogo…";
+      api("POST", "api/voz", { texto: texto }).then(function (r) {
+        vaciar(resultado);
+        r.lineas.forEach(function (l) { agregar(l.id, l.cantidad, true); });
+        if (r.lineas.length) resultado.appendChild(h("p", null, h("strong", { texto: "Agregué: " }),
+          r.lineas.map(function (l) { return l.cantidad + " " + nombre(l.id); }).join(", ") + "."));
+        r.dudas.forEach(function (d) {
+          var caja = h("div", { clase: "voz-duda" }, h("p", { texto: "¿Cuál «" + d.frase + "»?" }));
+          var fila = h("div", { clase: "chips" });
+          d.opciones.forEach(function (id) {
+            fila.appendChild(h("button", { type: "button", clase: "chip", onclick: function () {
+              agregar(id, d.cantidad, true);
+              caja.replaceChildren(h("p", { texto: "Agregué: " + d.cantidad + " " + nombre(id) + "." }));
+            } }, d.cantidad + " " + nombre(id)));
+          });
+          caja.appendChild(fila);
+          resultado.appendChild(caja);
+        });
+        if (r.no_entendido.length) resultado.appendChild(h("p", { clase: "nota", texto: "No encontré en tu catálogo: " + r.no_entendido.join(", ") + ". Búscalo o dalo de alta en Inventario." }));
+        estado.textContent = r.lineas.length || r.dudas.length ? "Listo. Revisa la cuenta antes de cobrar." : "No encontré esos productos.";
+      }).catch(function (e) { estado.textContent = e.message; });
+    }
+    function escuchar() {
+      if (rec) try { rec.abort(); } catch (e) {}
+      vaciar(resultado); oido.textContent = "";
+      rec = new Reconocer();
+      rec.lang = "es-MX"; rec.interimResults = true; rec.maxAlternatives = 1;
+      var final = "";
+      rec.onresult = function (ev) {
+        var parcial = "";
+        for (var i = ev.resultIndex; i < ev.results.length; i++) {
+          if (ev.results[i].isFinal) final += ev.results[i][0].transcript + " "; else parcial += ev.results[i][0].transcript;
+        }
+        oido.textContent = "«" + (final + parcial).trim() + "»";
+      };
+      rec.onerror = function (ev) {
+        estado.textContent = ev.error === "not-allowed" || ev.error === "service-not-allowed" ? "Permite el micrófono en el navegador para dictar."
+          : ev.error === "no-speech" ? "No te escuché. Toca «Dictar otra vez» y habla cerca del celular." : "No se pudo escuchar (" + ev.error + ").";
+      };
+      rec.onend = function () { rec = null; if (final.trim()) interpretar(final.trim()); else if (/Escuchando/.test(estado.textContent)) estado.textContent = "No te escuché. Toca «Dictar otra vez»."; };
+      estado.textContent = "Escuchando… di los productos y cuántos.";
+      try { rec.start(); } catch (e) { estado.textContent = "No se pudo usar el micrófono."; }
+    }
+    escuchar();
+  }
+  $("btn-voz").hidden = !Reconocer;
+  $("btn-voz").addEventListener("click", dictarVenta);
 
   // Computadora: conectar un celular como escáner.
   var escaner = null, sondeoEscaner = null;

@@ -110,7 +110,8 @@ class CuadreStack(Stack):
                 throttling_burst_limit=40,
                 method_options={"/api/ventas/POST": limite_cobro,
                                 "/api/escaner/vincular/POST": limite_cobro,
-                                "/api/ventas/{id}/celular/POST": limite_cobro},
+                                "/api/ventas/{id}/celular/POST": limite_cobro,
+                                "/api/voz/POST": limite_cobro},
             ),
         )
         integ = apigw.LambdaIntegration(api_fn)
@@ -125,6 +126,8 @@ class CuadreStack(Stack):
         cortes = raiz.add_resource("cortes")
         cortes.add_method("GET", integ)
         cortes.add_method("POST", integ)
+        # Venta por voz: solo interpreta texto (con límite de peticiones, como el cobro).
+        raiz.add_resource("voz").add_method("POST", integ)
         escaner = raiz.add_resource("escaner")
         escaner.add_method("POST", integ)
         escaner.add_resource("vincular").add_method("POST", integ)

@@ -13,6 +13,7 @@ Rutas:
   GET  /api/surtir               pedido sugerido para el repartidor
   POST /api/compras              {proveedor, items:[{id,cantidad,costo_unitario?}], pagado_con?: "efectivo"|"otro"}
   GET  /api/ventas?fecha=        historial: ventas cobradas del día
+  POST /api/voz                   interpreta una venta dictada ({"texto"}) -> líneas de la cuenta
   GET  /api/cortes?fecha=        efectivo esperado del día y cortes hechos
   POST /api/cortes               {fondo, contado} corte de caja de hoy: cuadra / faltan / sobran
   GET  /api/resumen?fecha=AAAA-MM-DD
@@ -204,6 +205,14 @@ def handler(event, context):
             return json_resp(200, tienda.historial(t, fecha))
         if metodo == "POST" and recurso == "/api/ventas":
             return _crear_venta(event)
+        if metodo == "POST" and recurso == "/api/voz":
+            # Solo interpreta el texto que ya reconoció el navegador; no crea ventas ni cobra.
+            texto = _json_body(event).get("texto")
+            if not isinstance(texto, str) or not texto.strip():
+                return json_resp(400, {"error": "No llegó nada que interpretar."})
+            import voz
+            prods = [p for p in tienda.productos(t) if not p.get("prueba")]
+            return json_resp(200, voz.interpretar(texto, [{"id": p["sk"], "nombre": p["nombre"]} for p in prods]))
         if recurso.startswith("/api/ventas/{id}"):
             venta_id = params.get("id", "")
             if not _ID.match(venta_id):

@@ -234,6 +234,10 @@ body.con-barra .principal { padding-bottom: calc(var(--alto-tab) + var(--alto-ba
 .buscador-fila { display: flex; gap: var(--e-2); align-items: stretch; }
 .buscador-fila .buscador { flex: 1 1 auto; min-width: 0; }
 .buscador-fila > .btn { min-height: 52px; border-radius: var(--r-2); }
+.rec { display: grid; gap: var(--e-3); padding-top: var(--e-4); }
+.rec h2 { font-size: var(--t-22); }
+.rec-ico { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: var(--verde-fondo); color: var(--verde); }
+.rec-ico .ico { width: 28px; height: 28px; }
 .voz { display: grid; gap: var(--e-2); padding-block: var(--e-2); }
 .voz-estado { font-weight: 700; }
 .voz-texto { font-size: var(--t-18); color: var(--tinta-2); min-height: 1.5em; }
@@ -890,6 +894,7 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
         </details>
         <div class="mas-fila"><svg class="ico" aria-hidden="true"><use href="#i-camara"/></svg><div style="flex:1;min-width:0"><p class="mas-tit">Usar como escáner de la computadora</p><p class="mas-sub">Escanea con este celular y los productos llegan a la cuenta de la computadora.</p></div><button type="button" class="btn btn-secundario btn-chico" id="mas-escaner">Conectar</button></div>
         <div class="mas-fila"><svg class="ico" aria-hidden="true"><use href="#i-deshacer"/></svg><div style="flex:1;min-width:0"><p class="mas-tit">Última venta en efectivo</p><p class="mas-sub" id="mas-ultima"></p></div><button type="button" class="btn btn-secundario btn-chico" id="mas-deshacer" hidden>Deshacer</button></div>
+        <button type="button" class="mas-fila" id="mas-recorrido"><svg class="ico" aria-hidden="true"><use href="#i-info"/></svg>Ver el recorrido de Cuadre</button>
         <button type="button" class="mas-fila" id="salir"><svg class="ico" aria-hidden="true"><use href="#i-salir"/></svg>Salir de este dispositivo</button>
       </div>
       <p class="nota mas-nota">Cuadre es tu control de ventas y existencias. No envía información al SAT.</p>
@@ -1184,6 +1189,35 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
     var inicial = (location.hash || "").slice(1);
     irA(["vender", "surtir", "resumen", "inventario", "mas"].indexOf(inicial) >= 0 ? inicial : "vender", { sinCarga: !!datos });
     if (datos) recibirCatalogo(datos);
+    if (!leer("cuadre-recorrido")) setTimeout(recorrido, 400);
+  }
+  // Recorrido de la primera vez (también en Más). Cada paso muestra su pantalla detrás.
+  var PASOS = [
+    { vista: "vender", ico: "vender", tit: "Vende como siempre", txt: "Toca los productos, escanéalos con la cámara o díctalos con el micrófono: «dos cocas de seiscientos y unas papas»." },
+    { vista: "vender", ico: "qr", tit: "Cobra con CoDi, sin terminal", txt: "Muestra el QR o manda el cobro al celular del cliente. El dinero llega directo a tu cuenta, sin comisión de tarjeta, y la pantalla cambia sola a «Pago recibido»." },
+    { vista: "surtir", ico: "surtir", tit: "Sabe qué pedir", txt: "Cuadre calcula cuántas cajas pedirle a cada repartidor según lo que vendes, el día que pasa y la quincena. El pedido sale escrito por WhatsApp." },
+    { vista: "resumen", ico: "resumen", tit: "Cuánto ganaste y si cuadra la caja", txt: "Mira la ganancia real, lo que te ahorraste de comisión y haz el corte de caja al cerrar: te dice si cuadra, faltan o sobran." }
+  ];
+  function recorrido() {
+    if (pila.length) return;
+    var i = 0, obj = abrirCapa({ etiqueta: "t-rec", alCerrar: function () { guardar("cuadre-recorrido", "visto"); } });
+    var cuerpo = h("div", { clase: "rec" });
+    obj.caja.appendChild(cuerpo);
+    function pintar() {
+      var p = PASOS[i];
+      irA(p.vista, { sinFoco: true });
+      vaciar(cuerpo);
+      cuerpo.appendChild(h("div", { clase: "rec-ico" }, icono(p.ico)));
+      cuerpo.appendChild(h("p", { clase: "nota", texto: "Paso " + (i + 1) + " de " + PASOS.length }));
+      cuerpo.appendChild(h("h2", { id: "t-rec", texto: p.tit }));
+      cuerpo.appendChild(h("p", { texto: p.txt }));
+      var ult = i === PASOS.length - 1;
+      cuerpo.appendChild(h("div", { clase: "hoja-pie" },
+        h("button", { type: "button", clase: "btn btn-primario btn-lg btn-bloque", onclick: function () { if (ult) { obj.cerrar(); irA("vender"); } else { i++; pintar(); } } }, ult ? "Empezar a vender" : "Siguiente"),
+        h("button", { type: "button", clase: "btn btn-fantasma btn-bloque", onclick: function () { if (i) { i--; pintar(); } else { obj.cerrar(); } } }, i ? "Atrás" : "Saltar el recorrido")));
+      enfocar(cuerpo.querySelector(".btn-primario"));
+    }
+    pintar();
   }
   document.querySelectorAll("[data-vista]").forEach(function (b) {
     b.addEventListener("click", function () { irA(b.getAttribute("data-vista"), { foco: true }); });
@@ -2776,6 +2810,7 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
     }
     escuchar();
   }
+  $("mas-recorrido").addEventListener("click", recorrido);
   $("btn-voz").hidden = !Reconocer;
   $("btn-voz").addEventListener("click", dictarVenta);
 

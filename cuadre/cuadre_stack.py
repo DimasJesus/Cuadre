@@ -4,9 +4,13 @@ from aws_cdk import (
     RemovalPolicy,
     Stack,
     aws_apigateway as apigw,
+    aws_cloudwatch as cw,
+    aws_cloudwatch_actions as cw_acciones,
     aws_dynamodb as dynamodb,
     aws_lambda as _lambda,
     aws_logs as logs,
+    aws_sns as sns,
+    aws_sns_subscriptions as subs,
     aws_ssm as ssm,
 )
 from constructs import Construct
@@ -147,6 +151,38 @@ class CuadreStack(Stack):
         raiz.add_resource("resumen").add_method("GET", integ)
         api.root.add_resource("webhook").add_resource("pey").add_method(
             "POST", apigw.LambdaIntegration(webhook_fn))
+
+        # Alarmas: algo falla en el cobro o alguien manda avisos con firma inválida.
+        # Si cdk.json trae "cuadre:correo_alertas", llegan por correo (hay que confirmar la suscripción).
+        correo = ctx("cuadre:correo_alertas")
+        aviso = None
+        if correo:
+            tema = sns.Topic(self, "Alertas", display_name="Alertas de Cuadre")
+            tema.add_subscription(subs.EmailSubscription(str(correo)))
+            aviso = cw_acciones.SnsAction(tema)
+
+        def alarma(id_, metrica, umbral, descripcion):
+            a = cw.Alarm(self, id_, metric=metrica, threshold=umbral, evaluation_periods=1,
+                         comparison_operator=cw.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+                         treat_missing_data=cw.TreatMissingData.NOT_BREACHING, alarm_description=descripcion)
+            if aviso:
+                a.add_alarm_action(aviso)
+
+        cinco = Duration.minutes(5)
+        alarma("WebhookErrores", webhook_fn.metric_errors(period=cinco, statistic="Sum"), 1,
+               "El webhook de Pey falló: un pago pudo quedar sin aplicar (Pey reintenta y la app consulta).")
+        alarma("ApiErrores", api_fn.metric_errors(period=cinco, statistic="Sum"), 3,
+               "La API del tendero falló 3 veces o más en 5 minutos.")
+        for id_, patron, umbral, desc in (
+                ("FirmasInvalidas", "webhook pey rechazado", 5,
+                 "Llegaron 5 o más avisos con firma inválida en 5 min: revisa el secreto del webhook."),
+                ("ConsultaPeyFalla", "consulta a pey falló", 5,
+                 "La consulta de respaldo a Pey falló 5 veces o más en 5 min.")):
+            grupo = grupos["PeyWebhookFn" if id_ == "FirmasInvalidas" else "ApiFn"]
+            filtro = logs.MetricFilter(self, f"{id_}Filtro", log_group=grupo, metric_namespace="Cuadre",
+                                       metric_name=f"{construct_id}{id_}",
+                                       filter_pattern=logs.FilterPattern.literal(f'"{patron}"'), metric_value="1")
+            alarma(id_, filtro.metric(period=cinco, statistic="Sum"), umbral, desc)
 
         CfnOutput(self, "AppUrl", value=api.url)
         CfnOutput(self, "PeyWebhookUrl", value=f"{api.url}webhook/pey")

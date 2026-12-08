@@ -97,3 +97,18 @@ def test_copia_demo_usa_sus_propios_secretos_y_nombre():
     })
     texto = str(demo.to_json())
     assert "/cuadre-demo/pey-api-key" in texto and "parameter/cuadre/" not in texto
+
+
+def test_alarmas_del_cobro(plantilla):
+    alarmas = plantilla.find_resources("AWS::CloudWatch::Alarm")
+    assert len(alarmas) == 4
+    filtros = plantilla.find_resources("AWS::Logs::MetricFilter")
+    patrones = sorted(f["Properties"]["FilterPattern"] for f in filtros.values())
+    assert patrones == ['"consulta a pey falló"', '"webhook pey rechazado"']
+    plantilla.resource_count_is("AWS::SNS::Topic", 0)        # sin correo configurado no hay tema
+
+
+def test_alarmas_por_correo_si_se_pide():
+    app = cdk.App(context={"cuadre:titular_cuenta": "X", "cuadre:correo_alertas": "a@b.mx"})
+    t = Template.from_stack(CuadreStack(app, "ConCorreo", env=cdk.Environment(region="us-east-2")))
+    t.has_resource_properties("AWS::SNS::Subscription", {"Protocol": "email", "Endpoint": "a@b.mx"})

@@ -617,6 +617,7 @@ body.con-barra .principal { padding-bottom: calc(var(--alto-tab) + var(--alto-ba
 .venta-fila { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--e-3); align-items: center; width: 100%; min-height: 56px; padding: 10px 6px; margin: 0; box-sizing: border-box; border: 0; background: transparent; text-align: left; font: inherit; color: inherit; cursor: pointer; border-radius: var(--r-1); }
 .venta-fila:hover { background: var(--hundido); }
 .venta-fila.no-cuenta .n, .venta-fila.no-cuenta .g { color: var(--tinta-2); }
+.fila-sub { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px var(--e-2); }
 .edo { justify-self: end; display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: var(--t-14); font-weight: 700; white-space: nowrap; }
 .edo-ok { background: var(--verde-fondo); color: var(--verde); }
 .edo-espera { background: var(--ambar-fondo); color: var(--ambar); }
@@ -2380,13 +2381,13 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
       if (!d.ventas.length) { lista.appendChild(h("li", null, h("span", { clase: "nota", texto: cuantas ? "Las ventas de antes de esta versión de Cuadre no salen en esta lista; las nuevas sí." : "Sin ventas este día." }))); return; }
       function fila(v) {
         var que = v.items.map(function (i) { return i.cantidad + " " + i.nombre; }).join(", ");
-        var cuenta = v.estado === "pagada";
-        return h("li", null, h("button", { type: "button", clase: "venta-fila" + (cuenta ? "" : " no-cuenta"), "aria-haspopup": "dialog",
+        var perdida = v.estado === "anulada" || v.estado === "cancelada" || v.estado === "vencida";
+        return h("li", null, h("button", { type: "button", clase: "venta-fila" + (perdida ? " no-cuenta" : ""), "aria-haspopup": "dialog",
           onclick: function () { abrirDetalleVenta(v, recargar); } },
           h("span", { clase: "n", texto: "Venta " + v.numero + (v.prueba ? " (prueba)" : "") + ": " + que }),
-          h("span", { clase: "g", texto: dinero(v.total), style: cuenta ? null : "text-decoration:line-through" }),
-          h("span", { clase: "u", texto: horaTxt(v.hora) + " · " + metodoTxt(v) }),
-          h("span", { clase: "edo edo-" + EDO_CLASE[v.estado], texto: EDO_TXT[v.estado] })));
+          h("span", { clase: "g", texto: dinero(v.total), style: perdida ? "text-decoration:line-through" : null }),
+          h("span", { clase: "fila-sub" }, h("span", { clase: "u", texto: horaTxt(v.hora) + " · " + metodoTxt(v) }),
+            h("span", { clase: "edo edo-" + EDO_CLASE[v.estado], texto: EDO_TXT[v.estado] }))));
       }
       d.ventas.slice(0, 8).forEach(function (v) { lista.appendChild(fila(v)); });
       if (d.ventas.length > 8) {

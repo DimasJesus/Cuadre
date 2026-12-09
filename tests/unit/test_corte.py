@@ -65,3 +65,13 @@ def test_cortes_de_otro_dia(aws):
     r = api.handler(evento("GET", "/api/cortes", query={"fecha": "2026-12-05"}), None)
     assert cuerpo(r)["cortes"] == [] and cuerpo(r)["fecha"] == "2026-12-05"
     assert api.handler(evento("GET", "/api/cortes", query={"fecha": "ayer"}), None)["statusCode"] == 400
+
+
+def test_codi_se_muestra_aparte_y_no_entra_en_la_caja(aws):
+    t = aws["tabla"]
+    t.update_item(Key={"pk": "DIA", "sk": "2026-12-06"}, UpdateExpression="ADD ventas_codi :v",
+                  ExpressionAttributeValues={":v": 150})
+    vender([{"id": "coca600", "cantidad": 1}])
+    d = cuerpo(api.handler(evento("GET", "/api/cortes"), None))
+    assert d["ventas_codi"] == 150 and d["ventas_efectivo"] == 22
+    assert cuerpo(corte(0, 22))["resultado"] == "cuadra"

@@ -13,7 +13,7 @@ Modelo de datos (pk / sk):
 - "UD#<id_producto>"/ <AAAA-MM-DD>   -> unidades vendidas por producto y día (pronóstico)
 - "DIA"             / <AAAA-MM-DD>   -> totales del día: ingresos, costo_vendido, compras...
 - "COMPRA"          / <fecha>#<ts>#<id> -> compras al proveedor (gastos)
-- "VD#<AAAA-MM-DD>" / <numero 8 díg.> -> historial: copia corta de cada venta cobrada ese día
+- "VD#<AAAA-MM-DD>" / <numero 8 díg.> -> historial: copia corta de cada venta del día (CoDi desde que se crea; efectivo al cobrarse)
 - "ESCS#<sesion>"   / "S"            -> celular conectado como escáner a una computadora (vence en horas)
 - "VINC#<6 dígitos>"/ "V"            -> código para ligar el celular con esa sesión (vence en minutos)
 - "ESC#<sesion>"    / <ms>#<rand>    -> códigos leídos por el celular, en orden (ttl de un día)
@@ -317,10 +317,24 @@ def _siguiente_numero(t) -> int:
     return int(r["Attributes"]["n"])
 
 
-def _acciones_aplicar(t, venta: dict, metodo: str, ts: int, signo: int = 1) -> list[dict]:
+def _indice_pendiente(venta: dict) -> dict:
+    """Renglón del historial del día para una venta CoDi recién creada (aún sin cobrar).
+
+    Se escribe en la misma transacción que la venta; al cobrarse, _acciones_aplicar lo reemplaza
+    por el renglón definitivo. Si se cancela o vence, el historial consulta la venta para saberlo.
+    """
+    return {"pk": f"VD#{venta['fecha']}", "sk": f"{int(venta['numero']):08d}",
+            "venta": venta["pk"].split("#", 1)[1], "numero": venta["numero"], "hora": venta["creada"],
+            "metodo": venta["metodo"], "total": venta["total"], "estado": "pendiente",
+            "items": [{"nombre": it["nombre"], "cantidad": it["cantidad"]} for it in venta["items"]],
+            **({"prueba": True} if any(it.get("prueba") for it in venta["items"]) else {})}
+
+
+def _acciones_aplicar(t, venta: dict, metodo: str, ts: int, signo: int = 1, canal: str | None = None) -> list[dict]:
     """Acciones de transacción que bajan existencias y suman al día de la venta.
 
     Con signo = -1 hacen exactamente lo contrario (deshacer una venta en efectivo).
+    canal = "celular" marca en el historial que la venta CoDi se pagó con la solicitud al celular.
     """
     nombre = t.name
     fecha = venta["fecha"]
@@ -359,6 +373,8 @@ def _acciones_aplicar(t, venta: dict, metodo: str, ts: int, signo: int = 1) -> l
         for campo in ("recibido", "cambio"):
             if campo in venta:
                 copia[campo] = venta[campo]
+        if canal:
+            copia["canal"] = canal
         if any(it.get("prueba") for it in venta["items"]):
             copia["prueba"] = True
         acciones.append({"Put": {"TableName": nombre, "Item": copia}})
@@ -370,7 +386,12 @@ def _acciones_aplicar(t, venta: dict, metodo: str, ts: int, signo: int = 1) -> l
 
 
 def historial(t, fecha: str | None = None) -> dict:
-    """Ventas cobradas del día, la más reciente primero (las deshechas vienen marcadas)."""
+    """Ventas del día, la más reciente primero, cada una con su estado:
+    pagada, anulada (efectivo deshecho), pendiente, vencida, cancelada o revisar_monto.
+
+    Los renglones cobrados ya traen su estado final. Los de CoDi sin cobrar se consultan en la venta,
+    porque cancelar o vencer una venta no reescribe el historial.
+    """
     from boto3.dynamodb.conditions import Key
     fecha = fecha or fecha_local()
     ventas, inicio = [], None
@@ -384,6 +405,16 @@ def historial(t, fecha: str | None = None) -> dict:
     for v in ventas:
         v.pop("pk", None); v.pop("sk", None)
         v["anulada"] = bool(v.get("anulada"))
+        if v.get("estado") == "pendiente":
+            venta = obtener_venta(t, v["venta"]) or {}
+            estado = venta.get("estado", "cancelada")
+            if estado == "pendiente" and ahora() > int(venta.get("vence", 0)):
+                estado = "vencida"
+            v["estado"] = estado
+            if venta.get("pn_tx"):
+                v["canal"] = "celular"
+        else:
+            v["estado"] = "anulada" if v["anulada"] else "pagada"
     return _a_json({"fecha": fecha, "ventas": ventas})
 
 
@@ -471,7 +502,9 @@ def crear_venta(t, lineas, metodo: str, recibido=None, cambio=None) -> dict:
         _transaccion(t, acciones)
     else:
         venta.update(estado="pendiente", vence=ts + vigencia_qr() + 30)
-        t.put_item(Item=venta, ConditionExpression="attribute_not_exists(pk)")
+        _transaccion(t, [{"Put": {"TableName": t.name, "Item": venta,
+                                  "ConditionExpression": "attribute_not_exists(pk)"}},
+                         {"Put": {"TableName": t.name, "Item": _indice_pendiente(venta)}}])
     return venta
 
 
@@ -711,7 +744,8 @@ def registrar_pago_codi(t, venta_id: str | None, pago: dict) -> str:
             "ExpressionAttributeValues": {":pag": "pagada", ":m": venta["total"], ":ts": ts,
                                           ":tx": tx, ":aho": costo_tarjeta(venta["total"]),
                                           ":p": "pendiente", ":v": "vencida"},
-        }}] + _acciones_aplicar(t, venta, "codi", ts)
+        }}] + _acciones_aplicar(t, venta, "codi", ts,
+                                canal="celular" if tx in (venta.get("pn_tx") or []) else None)
         resultado = "aplicado"
     else:
         return _pago_extra(t, put_pago, venta)
@@ -1162,6 +1196,7 @@ def datos_corte(t, fecha: str | None = None) -> dict:
         "fecha": fecha,
         "ventas_efectivo": dinero(dia.get("ventas_efectivo", 0)),
         "compras_efectivo": dinero(dia.get("compras_efectivo", 0)),
+        "ventas_codi": dinero(dia.get("ventas_codi", 0)),     # está en el banco, no en la caja
         "simulado": bool(dia.get("simulado", False)),
         "fondo_sugerido": _fondo_sugerido(t),
         "cortes": [_vista_corte(c) for c in _cortes_del_dia(t, fecha)],

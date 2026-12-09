@@ -2111,11 +2111,26 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
   }
   var NIVEL_TXT = { urgente: "Urgente", pedir: "Pedir", bien: "Bien" };
   function unidades(p, n) { return /\(kg\)/i.test(p.nombre) ? n + " kg" : plural(n, "pieza", "piezas"); }
-  function mensajePedido(lista) {
-    var renglones = lista.filter(function (p) { return p.cajas_sugeridas && !p.servicio; }).map(function (p) {
-      return "- " + (p.unidades_por_caja > 1 ? plural(p.cajas_sugeridas, "caja", "cajas") + " de " + p.nombre + " (" + unidades(p, p.unidades_sugeridas) + ")" : unidades(p, p.unidades_sugeridas) + " de " + p.nombre);
+  // @pedido-inicio  Texto del pedido por WhatsApp (función pura: se prueba con Node)
+  var textoWhatsApp = function (comercio, proveedor, lista) {
+    function pl(n, uno, varios) { return n + " " + (n === 1 ? uno : varios); }
+    function piezas(p, n) { return /\(kg\)/i.test(p.nombre) ? n + " kg" : pl(n, "pieza", "piezas"); }
+    var renglones = lista.filter(function (p) { return p.cajas_sugeridas > 0 && !p.servicio; }).map(function (p) {
+      return "- " + p.nombre + " — " + (p.unidades_por_caja > 1 ? pl(p.cajas_sugeridas, "caja", "cajas") + " (" + piezas(p, p.unidades_sugeridas) + ")" : piezas(p, p.unidades_sugeridas));
     });
-    return "Hola, soy de " + COMERCIO + ". Para la próxima visita necesito:\n" + renglones.join("\n") + "\nGracias.";
+    return "Pedido de " + comercio + " para " + proveedor + ":\n" + renglones.join("\n") + "\nGracias.";
+  };
+  // @pedido-fin
+  function copiarTexto(txt, listo) {
+    function aviso(ok) { toast(ok ? listo : "No se pudo copiar. Mantén presionado el texto para copiarlo.", ok ? { icono: "check" } : { error: true }); }
+    function respaldo() {
+      var ta = h("textarea", { "aria-hidden": "true", style: "position:fixed;top:0;left:0;opacity:0;width:1px;height:1px" });
+      ta.value = txt; document.body.appendChild(ta); ta.select();
+      var ok = false; try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+      ta.remove(); aviso(ok);
+    }
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(txt).then(function () { aviso(true); }, respaldo);
+    else respaldo();
   }
   function textoPedido(p) {
     if (!p.cajas_sugeridas) return "No hace falta pedir";
@@ -2227,7 +2242,8 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
         h("div", { clase: "prov-cab" },
           h("div", null, h("h2", { id: idCab, texto: prov }),
             h("p", { clase: "nota", texto: cabVisita(lista[0].dias_hasta_visita, hoy) + (costo ? ". Pedido estimado " + dinero(costo) : ". Sin pedido") })),
-          h("div", { style: "display:flex;flex-wrap:wrap;gap:8px" }, costo ? h("a", { clase: "btn btn-secundario btn-chico", href: "https://wa.me/?text=" + encodeURIComponent(mensajePedido(lista)), target: "_blank", rel: "noopener" }, icono("celular"), "Pedir por WhatsApp") : null,
+          h("div", { style: "display:flex;flex-wrap:wrap;gap:8px" }, costo ? h("a", { clase: "btn btn-secundario btn-chico", href: "https://wa.me/?text=" + encodeURIComponent(textoWhatsApp(COMERCIO, prov, lista)), target: "_blank", rel: "noopener" }, icono("celular"), "Pedir por WhatsApp") : null,
+            costo ? h("button", { type: "button", clase: "btn btn-secundario btn-chico", "aria-label": "Copiar el pedido para " + prov, onclick: function () { copiarTexto(textoWhatsApp(COMERCIO, prov, lista), "Pedido para " + prov + " copiado."); } }, icono("lista"), "Copiar") : null,
             h("button", { type: "button", clase: "btn btn-secundario btn-chico", onclick: function () { cambiarModo("recibir", prov); } }, icono("caja"), "Llegó el repartidor"))));
       lista.forEach(function (p) {
         var n = nivel(p);

@@ -57,7 +57,36 @@ def test_pedido_por_whatsapp_solo_arma_el_texto(pagina):
     "Celular (CoDi)",
     "Cancelar este cobro",                      # CoDi pendiente
     "Deshacer esta venta",                      # efectivo dentro de 5 minutos
+    "Copiar",                                   # pedido por WhatsApp
 ])
 def test_corte_historial_y_pedido(pagina, texto):
     assert texto in pagina
 
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="se necesita Node.js")
+def test_texto_del_pedido_por_whatsapp(tmp_path):
+    lista = [
+        {"nombre": "Coca-Cola 600 ml", "cajas_sugeridas": 5, "unidades_por_caja": 24, "unidades_sugeridas": 120},
+        {"nombre": "Coca-Cola 2 L", "cajas_sugeridas": 1, "unidades_por_caja": 8, "unidades_sugeridas": 8},
+        {"nombre": "Bolillo", "cajas_sugeridas": 30, "unidades_por_caja": 1, "unidades_sugeridas": 30},
+        {"nombre": "Queso (kg)", "cajas_sugeridas": 2, "unidades_por_caja": 1, "unidades_sugeridas": 2},
+        {"nombre": "Sprite 600 ml", "cajas_sugeridas": 0, "unidades_por_caja": 24, "unidades_sugeridas": 0},
+        {"nombre": "Recarga", "cajas_sugeridas": 1, "unidades_por_caja": 1, "unidades_sugeridas": 1, "servicio": True},
+    ]
+    (tmp_path / "lista.json").write_text(json.dumps(lista), encoding="utf-8")
+    (tmp_path / "probar.js").write_text("""
+const fs = require("fs");
+const src = fs.readFileSync(process.argv[2], "utf8");
+const cuerpo = src.split("// @pedido-inicio")[1].split("// @pedido-fin")[0];
+const f = new Function(cuerpo.replace(/^[^\\n]*\\n/, "") + "; return textoWhatsApp;")();
+process.stdout.write(JSON.stringify(f("Abarrotes La Esquina", "Coca-Cola", JSON.parse(fs.readFileSync(process.argv[3], "utf8")))));
+""", encoding="utf-8")
+    out = subprocess.run(["node", str(tmp_path / "probar.js"), str(RAIZ / "web" / "pagina.src.html"),
+                          str(tmp_path / "lista.json")], capture_output=True, check=True)
+    assert json.loads(out.stdout.decode("utf-8")) == (
+        "Pedido de Abarrotes La Esquina para Coca-Cola:\n"
+        "- Coca-Cola 600 ml — 5 cajas (120 piezas)\n"
+        "- Coca-Cola 2 L — 1 caja (8 piezas)\n"
+        "- Bolillo — 30 piezas\n"
+        "- Queso (kg) — 2 kg\n"
+        "Gracias.")

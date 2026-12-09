@@ -29,3 +29,6 @@ qr_*.png
 
 # Pruebas locales
 .pytest_cache
+
+# Permisos locales de Claude Code (no subirlos)
+.claude/settings.local.json

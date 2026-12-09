@@ -613,6 +613,17 @@ body.con-barra .principal { padding-bottom: calc(var(--alto-tab) + var(--alto-ba
 .top .n { font-weight: 700; overflow-wrap: anywhere; }
 .top .g { font-family: var(--f-display); font-weight: 700; text-align: right; }
 .top .u { color: var(--tinta-2); font-size: var(--t-14); }
+.ventas-dia li { display: block; padding: 0; }
+.venta-fila { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--e-3); align-items: center; width: 100%; min-height: 56px; padding: 10px 6px; margin: 0; box-sizing: border-box; border: 0; background: transparent; text-align: left; font: inherit; color: inherit; cursor: pointer; border-radius: var(--r-1); }
+.venta-fila:hover { background: var(--hundido); }
+.venta-fila.no-cuenta .n, .venta-fila.no-cuenta .g { color: var(--tinta-2); }
+.edo { justify-self: end; display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: var(--t-14); font-weight: 700; white-space: nowrap; }
+.edo-ok { background: var(--verde-fondo); color: var(--verde); }
+.edo-espera { background: var(--ambar-fondo); color: var(--ambar); }
+.edo-gris { background: var(--hundido); color: var(--tinta-2); }
+.detalle-venta { display: grid; gap: var(--e-2); padding: 0 var(--e-4) var(--e-3); }
+.detalle-venta .edo { justify-self: start; }
+.corte-codi strong { color: inherit; }
 .formula { font-size: var(--t-14); color: var(--tinta-2); margin-top: var(--e-4); max-width: 75ch; }
 .avisos-resumen { display: grid; gap: var(--e-2); margin-bottom: var(--e-3); }
 .esq-estrella { grid-column: 1 / -1; height: 190px; border-radius: var(--r-3); }
@@ -894,6 +905,8 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
           <summary><svg class="ico" aria-hidden="true"><use href="#i-calcular"/></svg>Cómo calcula Cuadre<svg class="ico chev" aria-hidden="true"><use href="#i-abajo"/></svg></summary>
           <div class="cuerpo" id="mas-formulas"></div>
         </details>
+        <div class="mas-fila"><svg class="ico" aria-hidden="true"><use href="#i-billete"/></svg><div style="flex:1;min-width:0"><p class="mas-tit">Corte de caja</p><p class="mas-sub">Cuenta el efectivo y compáralo con lo que debería haber.</p></div><button type="button" class="btn btn-secundario btn-chico" id="mas-corte">Hacer corte</button></div>
+        <div class="mas-fila"><svg class="ico" aria-hidden="true"><use href="#i-lista"/></svg><div style="flex:1;min-width:0"><p class="mas-tit">Ventas de hoy</p><p class="mas-sub">Toca una venta para ver el detalle, cancelar un cobro o deshacer un efectivo.</p></div><button type="button" class="btn btn-secundario btn-chico" id="mas-ventas">Ver</button></div>
         <div class="mas-fila"><svg class="ico" aria-hidden="true"><use href="#i-camara"/></svg><div style="flex:1;min-width:0"><p class="mas-tit">Usar como escáner de la computadora</p><p class="mas-sub">Escanea con este celular y los productos llegan a la cuenta de la computadora.</p></div><button type="button" class="btn btn-secundario btn-chico" id="mas-escaner">Conectar</button></div>
         <div class="mas-fila"><svg class="ico" aria-hidden="true"><use href="#i-deshacer"/></svg><div style="flex:1;min-width:0"><p class="mas-tit">Última venta en efectivo</p><p class="mas-sub" id="mas-ultima"></p></div><button type="button" class="btn btn-secundario btn-chico" id="mas-deshacer" hidden>Deshacer</button></div>
         <button type="button" class="mas-fila" id="mas-recorrido"><svg class="ico" aria-hidden="true"><use href="#i-info"/></svg>Ver el recorrido de Cuadre</button>
@@ -2334,22 +2347,30 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
       });
     }).catch(function (e) { vaciar(lista).appendChild(h("li", null, h("span", { clase: "nota", texto: e.message }))); });
   }
-  function pintarHistorial(panel, fecha, cuantas) {
-    panel.appendChild(h("h2", { id: "t-hist", texto: "Ventas del día" }));
-    var lista = h("ul", { clase: "top" }, h("li", null, h("span", { clase: "nota", texto: "Cargando…" })));
+  var EDO_TXT = { pagada: "Cobrada", anulada: "Deshecha, no cuenta", pendiente: "Esperando el pago", vencida: "Venció sin pago",
+    cancelada: "Cancelada", revisar_monto: "Pago por revisar" };
+  var EDO_CLASE = { pagada: "ok", anulada: "gris", pendiente: "espera", vencida: "gris", cancelada: "gris", revisar_monto: "espera" };
+  function metodoTxt(v) { return v.metodo === "efectivo" ? "Efectivo" : v.canal === "celular" ? "Celular (CoDi)" : "CoDi"; }
+  function horaTxt(ts) { return new Date(ts * 1000).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" }); }
+  function sePuedeDeshacer(v) { return v.metodo === "efectivo" && v.estado === "pagada" && Date.now() / 1000 - v.hora <= 5 * 60 - 10; }
+  function sePuedeCancelar(v) { return v.metodo === "codi" && (v.estado === "pendiente" || v.estado === "vencida"); }
+  function pintarHistorial(panel, fecha, cuantas, sinTitulo) {
+    if (!sinTitulo) panel.appendChild(h("h2", { id: "t-hist", texto: "Ventas del día" }));
+    var lista = h("ul", { clase: "top ventas-dia" }, h("li", null, h("span", { clase: "nota", texto: "Cargando…" })));
     panel.appendChild(lista);
+    function recargar() { vaciar(panel); pintarHistorial(panel, fecha, cuantas, sinTitulo); }
     api("GET", "api/ventas?fecha=" + fecha).then(function (d) {
       vaciar(lista);
       if (!d.ventas.length) { lista.appendChild(h("li", null, h("span", { clase: "nota", texto: cuantas ? "Las ventas de antes de esta versión de Cuadre no salen en esta lista; las nuevas sí." : "Sin ventas este día." }))); return; }
       function fila(v) {
-        var hora = new Date(v.hora * 1000).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
         var que = v.items.map(function (i) { return i.cantidad + " " + i.nombre; }).join(", ");
-        var como = v.metodo === "codi" ? "con CoDi" : "en efectivo" + (v.recibido != null && Number(v.cambio) > 0 ? ": pagó " + dinero(v.recibido) + " y le diste " + dinero(v.cambio) : "");
-        return h("li", { style: v.anulada ? "opacity:.6" : null },
+        var cuenta = v.estado === "pagada";
+        return h("li", null, h("button", { type: "button", clase: "venta-fila" + (cuenta ? "" : " no-cuenta"), "aria-haspopup": "dialog",
+          onclick: function () { abrirDetalleVenta(v, recargar); } },
           h("span", { clase: "n", texto: "Venta " + v.numero + (v.prueba ? " (prueba)" : "") + ": " + que }),
-          h("span", { clase: "g", texto: dinero(v.total), style: v.anulada ? "text-decoration:line-through" : null }),
-          h("span", { clase: "u", texto: "A las " + hora + ", " + como + (v.anulada ? ". Deshecha, no cuenta" : "") }),
-          h("span", { clase: "u", style: "text-align:right", texto: v.anulada ? "" : "ganaste " + dinero(v.ganancia) }));
+          h("span", { clase: "g", texto: dinero(v.total), style: cuenta ? null : "text-decoration:line-through" }),
+          h("span", { clase: "u", texto: horaTxt(v.hora) + " · " + metodoTxt(v) }),
+          h("span", { clase: "edo edo-" + EDO_CLASE[v.estado], texto: EDO_TXT[v.estado] })));
       }
       d.ventas.slice(0, 8).forEach(function (v) { lista.appendChild(fila(v)); });
       if (d.ventas.length > 8) {
@@ -2357,6 +2378,61 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
         panel.appendChild(mas);
       }
     }).catch(function (e) { vaciar(lista).appendChild(h("li", null, h("span", { clase: "nota", texto: e.message }))); });
+  }
+  function abrirDetalleVenta(v, alCambiar) {
+    var obj = abrirCapa({ etiqueta: "t-dventa" });
+    obj.caja.appendChild(cabHoja("t-dventa", "Venta " + v.numero, obj));
+    var err = h("div", { role: "alert" });
+    var lineas = h("ul", { clase: "top" });
+    v.items.forEach(function (i) { lineas.appendChild(h("li", null, h("span", { clase: "n", texto: i.nombre }), h("span", { clase: "g", texto: "× " + i.cantidad }))); });
+    function dato(etq, val) { return h("div", { clase: "asiento" }, h("span", { texto: etq }), h("span", { clase: "cifra", texto: val })); }
+    obj.caja.appendChild(h("div", { clase: "detalle-venta" },
+      h("p", null, h("span", { clase: "edo edo-" + EDO_CLASE[v.estado], texto: EDO_TXT[v.estado] })),
+      dato("Hora", horaTxt(v.hora)), dato("Cómo pagó", metodoTxt(v)),
+      lineas,
+      dato("Total", dinero(v.total)),
+      v.recibido != null ? dato("Pagó con", dinero(v.recibido)) : null,
+      v.recibido != null ? dato("Cambio", dinero(v.cambio || 0)) : null,
+      v.estado === "pagada" && v.ganancia != null ? dato("Ganaste", dinero(v.ganancia)) : null,
+      v.estado === "revisar_monto" ? h("div", { clase: "aviso aviso-ambar" }, icono("alerta"), h("span", { texto: "Llegó un pago con un monto distinto al de la venta. Revísalo en tu banco antes de entregar." })) : null,
+      err));
+    var pie = h("div", { clase: "hoja-pie" });
+    function hecho(msg) { obj.cerrar(); toast(msg, { icono: "check" }); if (vista === "resumen") cargarResumen(); else if (alCambiar) alCambiar(); }
+    function fallo(boton) { return function (e) { boton.removeAttribute("aria-busy"); vaciar(err).appendChild(h("div", { clase: "aviso aviso-rojo" }, icono("alerta"), h("span", { texto: e.message }))); }; }
+    if (sePuedeCancelar(v)) {
+      var armado = false;
+      var cancelar = h("button", { type: "button", clase: "btn btn-secundario btn-lg btn-bloque" }, icono("x"), "Cancelar este cobro");
+      cancelar.addEventListener("click", function () {
+        if (!armado) { armado = true; cancelar.lastChild.textContent = "Toca otra vez para cancelarlo"; anunciar("Toca otra vez para cancelar el cobro de la venta " + v.numero + "."); return; }
+        cancelar.setAttribute("aria-busy", "true");
+        api("POST", "api/ventas/" + v.venta + "/cancelar").then(function () { hecho("Cobro de la venta " + v.numero + " cancelado."); }, fallo(cancelar));
+      });
+      pie.appendChild(cancelar);
+      pie.appendChild(h("p", { clase: "nota", texto: "Si el cliente ya pagó, el pago no se pierde: queda por revisar." }));
+    }
+    if (sePuedeDeshacer(v)) {
+      var deshacer = h("button", { type: "button", clase: "btn btn-secundario btn-lg btn-bloque" }, icono("deshacer"), "Deshacer esta venta");
+      deshacer.addEventListener("click", function () {
+        deshacer.setAttribute("aria-busy", "true");
+        api("POST", "api/ventas/" + v.venta + "/anular").then(function () {
+          if (ultima && ultima.id === v.venta) guardarUltima(null);
+          cargarCatalogo();
+          hecho("Venta " + v.numero + " deshecha: ya no cuenta y las existencias regresaron.");
+        }, fallo(deshacer));
+      });
+      pie.appendChild(deshacer);
+      pie.appendChild(h("p", { clase: "nota", texto: "Una venta en efectivo se puede deshacer durante 5 minutos." }));
+    }
+    pie.appendChild(h("button", { type: "button", clase: "btn btn-fantasma btn-bloque", onclick: function () { obj.cerrar(); } }, "Cerrar"));
+    obj.caja.appendChild(pie);
+    enfocar(pie.querySelector("button"));
+  }
+  function abrirVentasHoy() {
+    var obj = abrirCapa({ etiqueta: "t-vhoy", amplia: true });
+    obj.caja.appendChild(cabHoja("t-vhoy", "Ventas de hoy", obj));
+    var panel = h("div", { clase: "panel" });
+    obj.caja.appendChild(panel);
+    pintarHistorial(panel, hoyLocal(), 0, true);
   }
   function abrirCorte(alGuardar) {
     var obj = abrirCapa({ etiqueta: "t-hcorte", amplia: true });
@@ -2391,6 +2467,8 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
           asiento("Ventas en efectivo de hoy", h("span", { clase: "cifra", texto: "+" + dinero(d.ventas_efectivo) })),
           asiento("Pagos a proveedores con efectivo", h("span", { clase: "cifra", texto: (Number(d.compras_efectivo) > 0 ? "−" : "") + dinero(d.compras_efectivo) }), "menos"),
           asiento("Debería haber", esperadoEl, "final"),
+          h("div", { clase: "aviso aviso-info corte-codi" }, icono("banco"),
+            h("span", null, h("strong", { texto: "Cobros con CoDi hoy: " + dinero(d.ventas_codi) + ". " }), "Esto está en tu banco, no en la caja.")),
           d.simulado ? h("p", { clase: "nota", texto: "Este día tiene datos simulados de ejemplo." }) : null),
         h("div", { clase: "ef-col" },
           h("div", { clase: "campo" }, h("label", { "for": "c-contado", texto: "¿Cuánto hay en la caja?" }), contado),
@@ -2929,6 +3007,8 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
     escuchar();
   }
   $("mas-recorrido").addEventListener("click", recorrido);
+  $("mas-corte").addEventListener("click", function () { abrirCorte(); });
+  $("mas-ventas").addEventListener("click", abrirVentasHoy);
   $("btn-voz").hidden = !Reconocer;
   $("btn-voz").addEventListener("click", dictarVenta);
 

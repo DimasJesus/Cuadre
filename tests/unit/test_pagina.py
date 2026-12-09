@@ -1,8 +1,15 @@
 """La página del tendero: un solo archivo, sin HTML armado con datos y con los controles del mostrador."""
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
 import pytest
 
 import api
 from fakes import evento
+
+RAIZ = Path(__file__).resolve().parents[2]
 
 
 @pytest.fixture
@@ -38,3 +45,19 @@ def test_pedido_por_whatsapp_solo_arma_el_texto(pagina):
     compacta = pagina.replace(" ", "")
     assert '"https://wa.me/?text="+encodeURIComponent(' in compacta
     assert "PedirporWhatsApp" in compacta and 'rel:"noopener"' in compacta
+
+
+@pytest.mark.parametrize("texto", [
+    "Corte de caja",                            # en Más y en Resumen
+    "Hacer corte",
+    "Esto está en tu banco, no en la caja.",    # CoDi aparte en el corte
+    "Sobran ",
+    "Ventas de hoy",                            # historial desde Más
+    "Esperando el pago",
+    "Celular (CoDi)",
+    "Cancelar este cobro",                      # CoDi pendiente
+    "Deshacer esta venta",                      # efectivo dentro de 5 minutos
+])
+def test_corte_historial_y_pedido(pagina, texto):
+    assert texto in pagina
+

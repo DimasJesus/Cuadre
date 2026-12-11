@@ -134,3 +134,13 @@ def test_alarmas_por_correo_si_se_pide():
     app = cdk.App(context={"cuadre:titular_cuenta": "X", "cuadre:correo_alertas": "a@b.mx"})
     t = Template.from_stack(CuadreStack(app, "ConCorreo", env=cdk.Environment(region="us-east-2")))
     t.has_resource_properties("AWS::SNS::Subscription", {"Protocol": "email", "Endpoint": "a@b.mx"})
+
+
+def test_aviso_del_jurado_solo_en_la_copia(plantilla):
+    principal = [f["Properties"]["Environment"]["Variables"] for f in plantilla.find_resources("AWS::Lambda::Function").values()]
+    assert all("AVISO_JURADO" not in v for v in principal)
+    app = cdk.App(context={"cuadre:titular_cuenta": "X"})
+    demo = Template.from_stack(CuadreStack(app, "Demo", env=cdk.Environment(region="us-east-2"),
+                                           ssm_prefix="/cuadre-demo", jurado=True))
+    demo.has_resource_properties("AWS::Lambda::Function", {
+        "Handler": "api.handler", "Environment": {"Variables": Match.object_like({"AVISO_JURADO": "si"})}})

@@ -18,5 +18,5 @@ CuadreStack(app, "CuadreStack", env=entorno)
 # (tabla, API key de Pey y clave propias; parámetros en SSM bajo /cuadre-demo).
 if app.node.try_get_context("demo") == "si":
     CuadreStack(app, "CuadreDemo", env=entorno, ssm_prefix="/cuadre-demo",
-                comercio="Tienda de prueba Cuadre")
+                comercio="Tienda de prueba Cuadre", jurado=True)
 app.synth()

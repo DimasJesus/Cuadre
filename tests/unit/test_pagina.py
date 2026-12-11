@@ -193,3 +193,34 @@ process.stdout.write(JSON.stringify(f("Abarrotes La Esquina", "Coca-Cola", JSON.
         "- Bolillo — 30 piezas\n"
         "- Queso (kg) — 2 kg\n"
         "Gracias.")
+
+
+@pytest.mark.parametrize("texto", [
+    "Para tienditas, puestos y misceláneas",
+    "Cobra con CoDi sin terminal y cuadra tu caja cada noche.",
+    "Cuadre anota cada venta, en CoDi o en efectivo, te dice cuánto ganaste de verdad y qué pedirle al repartidor. "
+    "Desde el celular y sin comisión de terminal.",
+    '<p class="entrada-frase">Tu dinero es tuyo.</p>',
+    "$2.75 con CoDi</strong> contra $1.73 con tarjeta (caso de un tendero; tarifa de referencia",
+    '<meta name="description" content="Cobra con CoDi sin terminal',
+    '<meta property="og:title" content="Cuadre: cobra con CoDi sin terminal y cuadra tu caja cada noche">',
+    '<meta property="og:description" content="Para tienditas, puestos y misceláneas.',
+])
+def test_entrada_nueva(pagina, texto):
+    assert texto in pagina
+
+
+def test_sin_imagenes_externas_en_la_cabecera(pagina):
+    cabeza = pagina.split("</head>")[0]
+    assert "og:image" not in cabeza and "https://" not in cabeza
+
+
+def test_aviso_del_jurado_solo_en_la_copia(aws, monkeypatch):
+    import api
+    frase = "¿Eres del jurado? La clave está en las instrucciones de prueba."
+    assert frase not in api.handler(evento("GET", "/", clave=None), None)["body"]
+    monkeypatch.setenv("AVISO_JURADO", "si")
+    cuerpo_ = api.handler(evento("GET", "/", clave=None), None)["body"]
+    assert frase in cuerpo_ and "{{AVISO_JURADO}}" not in cuerpo_
+    # va debajo de la clave
+    assert cuerpo_.index('id="clave-ayuda"') < cuerpo_.index(frase) < cuerpo_.index('id="entrar"')

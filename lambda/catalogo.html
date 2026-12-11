@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Catálogo de {{COMERCIO}}</title>
+<title>Pedidos a {{COMERCIO}}</title>
 <style>
 :root {
   --papel: #F6F4EE; --superficie: #FFFFFF; --hundido: #ECEBE4; --tinta: #1B1F1D; --tinta-2: #4A524E;
@@ -49,8 +49,8 @@ ul.lista { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 8
 <body>
 <main class="envoltura">
   <h1>{{COMERCIO}}</h1>
-  <p class="sub">Catálogo con precios</p>
-  <p class="aviso">Aquí no se cobra nada. Arma tu pedido y mándalo por WhatsApp a la tienda; ella te confirma si hay y cuánto es. Los precios pueden cambiar.</p>
+  <p class="sub">Mira qué hay en {{COMERCIO}} y manda tu pedido por WhatsApp.</p>
+  <p class="aviso">Aquí no se cobra nada. Elige lo que quieres y manda tu pedido por WhatsApp; la tienda te confirma si hay y cuánto es. Los precios pueden cambiar.</p>
   <label for="busca">Buscar producto</label>
   <input type="search" id="busca" autocomplete="off" placeholder="Ej. refresco, papas">
   <ul class="lista" id="lista" aria-label="Productos"></ul>
@@ -79,7 +79,7 @@ ul.lista { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 8
       return "- " + l.cantidad + " × " + l.nombre + " (" + mx.format(l.precio) + " c/u)";
     });
     return "Hola, quiero hacer un pedido a " + comercio + ":\n" + renglones.join("\n") +
-      "\nTotal aproximado: " + mx.format(Math.round(total * 100) / 100) + "\n(Armado en el catálogo en línea; ¿me confirman si hay?)";
+      "\nTotal aproximado: " + mx.format(Math.round(total * 100) / 100) + "\n¿Me confirman si hay?";
   };
   // @cliente-fin
   var datos = JSON.parse(document.getElementById("datos").textContent);
@@ -114,7 +114,7 @@ ul.lista { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 8
     var q = sinAcentos($("busca").value.trim()), ul = $("lista");
     while (ul.firstChild) ul.removeChild(ul.firstChild);
     var vis = prods.filter(function (p) { return !q || sinAcentos(p.nombre + " " + (p.categoria || "")).indexOf(q) >= 0; });
-    if (!vis.length) ul.appendChild(h("li", { clase: "vacio", texto: prods.length ? "No hay productos con ese nombre." : "La tienda todavía no tiene productos en el catálogo." }));
+    if (!vis.length) ul.appendChild(h("li", { clase: "vacio", texto: prods.length ? "No hay productos con ese nombre." : "La tienda todavía no tiene productos para pedir." }));
     vis.forEach(function (p) {
       var n = pedido[p.id] || 0, ctrl;
       if (!p.disponible) ctrl = h("span", { clase: "agotado", texto: "Agotado" });

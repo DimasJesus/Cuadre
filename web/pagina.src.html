@@ -965,7 +965,7 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
         </details>
         <div class="mas-fila"><svg class="ico" aria-hidden="true"><use href="#i-billete"/></svg><div style="flex:1;min-width:0"><p class="mas-tit">Corte de caja</p><p class="mas-sub">Cuenta el efectivo y compáralo con lo que debería haber.</p></div><button type="button" class="btn btn-secundario btn-chico" id="mas-corte">Hacer corte</button></div>
         <div class="mas-fila"><svg class="ico" aria-hidden="true"><use href="#i-lista"/></svg><div style="flex:1;min-width:0"><p class="mas-tit">Ventas de hoy</p><p class="mas-sub">Toca una venta para ver el detalle, cancelar un cobro o deshacer un efectivo.</p></div><button type="button" class="btn btn-secundario btn-chico" id="mas-ventas">Ver</button></div>
-        <div class="mas-fila"><svg class="ico" aria-hidden="true"><use href="#i-tienda"/></svg><div style="flex:1;min-width:0"><p class="mas-tit">Catálogo en línea</p><p class="mas-sub">Un enlace para tus clientes: ven productos y precios y te mandan su pedido por WhatsApp.</p></div><button type="button" class="btn btn-secundario btn-chico" id="mas-catalogo">Compartir</button></div>
+        <div class="mas-fila"><svg class="ico" aria-hidden="true"><use href="#i-tienda"/></svg><div style="flex:1;min-width:0"><p class="mas-tit">Pedidos por WhatsApp</p><p class="mas-sub">Tus clientes del barrio ven qué tienes y te mandan su pedido por WhatsApp.</p></div><button type="button" class="btn btn-secundario btn-chico" id="mas-catalogo">Compartir</button></div>
         <div class="mas-fila"><svg class="ico" aria-hidden="true"><use href="#i-camara"/></svg><div style="flex:1;min-width:0"><p class="mas-tit">Usar como escáner de la computadora</p><p class="mas-sub">Escanea con este celular y los productos llegan a la cuenta de la computadora.</p></div><button type="button" class="btn btn-secundario btn-chico" id="mas-escaner">Conectar</button></div>
         <div class="mas-fila"><svg class="ico" aria-hidden="true"><use href="#i-deshacer"/></svg><div style="flex:1;min-width:0"><p class="mas-tit">Última venta en efectivo</p><p class="mas-sub" id="mas-ultima"></p></div><button type="button" class="btn btn-secundario btn-chico" id="mas-deshacer" hidden>Deshacer</button></div>
         <div class="mas-fila"><svg class="ico" aria-hidden="true"><use href="#i-info"/></svg><div style="flex:1;min-width:0"><p class="mas-tit">Privacidad y términos</p><p class="mas-sub">Qué datos guarda Cuadre y las reglas de uso.</p></div><div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end"><button type="button" class="btn btn-secundario btn-chico" id="mas-privacidad">Aviso de privacidad</button><button type="button" class="btn btn-secundario btn-chico" id="mas-terminos">Términos</button></div></div>
@@ -2534,10 +2534,10 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
   var ACTUALIZADO = "Última actualización: 11 de diciembre de 2026.";
   var AVISO_PRIVACIDAD = [
     ["Quién es responsable", "Quien opera esta instalación de Cuadre es responsable de los datos que aquí se guardan. Para cualquier duda o solicitud escribe a " + CORREO_CONTACTO + "."],
-    ["Qué datos guarda Cuadre", "Los de tu negocio: productos, precios, costos y existencias; ventas (hora, productos, total y si fue en efectivo o CoDi); compras a proveedores; cortes de caja; y si el catálogo en línea está prendido. También registros técnicos sin datos personales (por ejemplo «venta creada»), que se borran a los 30 días."],
+    ["Qué datos guarda Cuadre", "Los de tu negocio: productos, precios, costos y existencias; ventas (hora, productos, total y si fue en efectivo o CoDi); compras a proveedores; cortes de caja; y si el enlace de pedidos por WhatsApp está prendido. También registros técnicos sin datos personales (por ejemplo «venta creada»), que se borran a los 30 días."],
     ["Qué datos NO guarda", "El número de celular al que mandas un cobro: va directo a Pey para enviar la solicitud y Cuadre no lo guarda ni lo registra. Tampoco guarda la CLABE, el banco ni el nombre de quien te paga, aunque Pey los mande en el aviso de pago. El recibo y el pedido por WhatsApp solo abren WhatsApp con el texto; Cuadre no ve ni guarda a quién se los mandas."],
     ["Para qué se usan", "Solo para que funcione Cuadre: cobrar, llevar tus ventas y existencias, sugerir qué pedir y hacer el corte. No se venden, no se usan para publicidad y Cuadre no envía información al SAT."],
-    ["Con quién se comparten", "Con Pey, para generar los cobros CoDi y avisar cuando llega un pago (monto, concepto y número de venta; y el celular si eliges «Enviar al celular»). Los datos se guardan en Amazon Web Services, en Estados Unidos (región Ohio). En el catálogo en línea, quien tenga el enlace ve solo el nombre de la tienda, los productos, sus precios y si hay o no."],
+    ["Con quién se comparten", "Con Pey, para generar los cobros CoDi y avisar cuando llega un pago (monto, concepto y número de venta; y el celular si eliges «Enviar al celular»). Los datos se guardan en Amazon Web Services, en Estados Unidos (región Ohio). En el enlace de pedidos por WhatsApp, quien lo tenga ve solo el nombre de la tienda, los productos, sus precios y si hay o no."],
     ["En tu dispositivo", "Este navegador guarda la clave del negocio, si ya viste el recorrido y la última venta en efectivo, para no pedírtelos cada vez. «Salir de este dispositivo» borra la clave y la última venta. El dictado por voz usa el reconocimiento de tu navegador; Cuadre solo recibe el texto. La cámara del escáner se usa en el celular y solo se envía el código leído."],
     ["Tus derechos", "Puedes pedir acceso, corrección, cancelación u oposición (derechos ARCO) a tus datos escribiendo a " + CORREO_CONTACTO + ". Te responderemos en un máximo de 20 días hábiles."],
     ["Cambios", "Si este aviso cambia, lo verás aquí con la fecha nueva. " + ACTUALIZADO]
@@ -2547,7 +2547,7 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
     ["Cobros", "Una venta CoDi cuenta como cobrada solo cuando llega el aviso de pago de Pey. Si llega un monto distinto, Cuadre lo marca «Pago por revisar»: revísalo en tu banco antes de entregar. Los recibos de Cuadre no son comprobantes fiscales."],
     ["Tu clave", "La clave del negocio da acceso a todo. No la compartas; si crees que alguien más la tiene, pide que la cambien."],
     ["Números y sugerencias", "Las ganancias, el ahorro en comisiones y las sugerencias de pedido son cálculos aproximados con tus datos; revísalos antes de decidir. Lo marcado como «simulado» o «de prueba» es de ejemplo y no es dinero real."],
-    ["Catálogo en línea", "Si lo prendes, quien tenga el enlace ve tus productos y precios. Puedes cambiar el enlace o apagarlo cuando quieras. Los pedidos llegan por WhatsApp y tú decides si los aceptas."],
+    ["Pedidos por WhatsApp", "Si prendes el enlace, quien lo tenga ve qué tienes y a qué precio. Puedes cambiar el enlace o apagarlo cuando quieras. Los pedidos llegan por WhatsApp y tú decides si los aceptas."],
     ["Disponibilidad", "Cuadre puede tener fallas o interrupciones. Si no carga, cobra en efectivo y registra la venta después. Haz tu corte de caja con regularidad."],
     ["Uso permitido", "Úsalo solo para tu negocio y de forma legal. No intentes entrar a datos de otros ni saturar el servicio."],
     ["Contacto y cambios", "Dudas: " + CORREO_CONTACTO + ". Si estos términos cambian, lo verás aquí con la fecha nueva. " + ACTUALIZADO]
@@ -2564,7 +2564,7 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
   }
   function abrirCatalogoEnLinea() {
     var obj = abrirCapa({ etiqueta: "t-catlinea" });
-    obj.caja.appendChild(cabHoja("t-catlinea", "Catálogo en línea", obj));
+    obj.caja.appendChild(cabHoja("t-catlinea", "Pedidos por WhatsApp", obj));
     var cuerpo = h("div", { "aria-live": "polite" }, h("p", { clase: "nota", texto: "Cargando…" }));
     var err = h("div", { role: "alert" });
     var pie = h("div", { clase: "hoja-pie" });
@@ -2576,11 +2576,11 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
     }
     function pintar(r) {
       vaciar(cuerpo); vaciar(pie);
-      cuerpo.appendChild(h("p", { clase: "nota", texto: "Tus clientes ven solo el nombre de la tienda, los productos, sus precios y si hay o no. Nunca ven costos, cuántas piezas tienes ni tus ventas. Desde ahí no se puede cobrar ni cambiar nada." }));
+      cuerpo.appendChild(h("p", { clase: "nota", texto: "Comparte este enlace con tus clientes del barrio: ven qué tienes y te mandan su pedido por WhatsApp. Ven solo el nombre de la tienda, los productos, sus precios y si hay o no. Nunca ven costos, cuántas piezas tienes ni tus ventas. Desde ahí no se puede cobrar ni cambiar nada." }));
       if (!r.activo) {
         cuerpo.appendChild(h("p", { texto: "El enlace está apagado." }));
         var prender = h("button", { type: "button", clase: "btn btn-primario btn-lg btn-bloque" }, icono("check"), "Prender el enlace");
-        prender.addEventListener("click", function () { mandar({ activo: true }, prender, "Catálogo en línea prendido."); });
+        prender.addEventListener("click", function () { mandar({ activo: true }, prender, "Enlace de pedidos prendido."); });
         pie.appendChild(prender);
         enfocar(prender);
         return;
@@ -2592,7 +2592,7 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
       copiar.addEventListener("click", function () { copiarTexto(url, "Enlace copiado."); });
       var ver = h("a", { clase: "btn btn-secundario", href: url, target: "_blank", rel: "noopener" }, "Ver como cliente");
       var wa = h("a", { clase: "btn btn-primario btn-lg btn-bloque", target: "_blank", rel: "noopener",
-        href: "https://wa.me/?text=" + encodeURIComponent("Ya puedes ver los productos y precios de " + COMERCIO + " y mandarnos tu pedido: " + url) }, icono("celular"), "Mandar por WhatsApp");
+        href: "https://wa.me/?text=" + encodeURIComponent("Mira qué hay en " + COMERCIO + " y mándanos tu pedido por WhatsApp: " + url) }, icono("celular"), "Mandar por WhatsApp");
       var nuevo = h("button", { type: "button", clase: "btn btn-fantasma" }, "Cambiar el enlace");
       var armado = false;
       nuevo.addEventListener("click", function () {
@@ -2600,7 +2600,7 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
         mandar({ activo: true, nuevo: true }, nuevo, "Enlace nuevo listo. El anterior ya no sirve.");
       });
       var apagar = h("button", { type: "button", clase: "btn btn-fantasma" }, "Apagar el enlace");
-      apagar.addEventListener("click", function () { mandar({ activo: false }, apagar, "Catálogo en línea apagado."); });
+      apagar.addEventListener("click", function () { mandar({ activo: false }, apagar, "Enlace de pedidos apagado."); });
       pie.appendChild(wa);
       pie.appendChild(h("div", { style: "display:flex;flex-wrap:wrap;gap:8px" }, copiar, ver));
       pie.appendChild(h("div", { style: "display:flex;flex-wrap:wrap;gap:8px" }, nuevo, apagar));

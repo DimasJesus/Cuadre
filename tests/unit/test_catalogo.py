@@ -93,8 +93,20 @@ def test_nombres_no_pueden_romper_la_pagina(aws, monkeypatch):
 
 def test_la_pagina_del_tendero_lo_ofrece_en_mas(aws):
     src = (RAIZ / "web" / "pagina.src.html").read_text(encoding="utf-8")
-    for texto in ("Catálogo en línea", "Prender el enlace", "Cambiar el enlace", "Apagar el enlace", "Copiar enlace"):
+    for texto in ('<p class="mas-tit">Pedidos por WhatsApp</p>',
+                  "Tus clientes del barrio ven qué tienes y te mandan su pedido por WhatsApp.",
+                  "Prender el enlace", "Cambiar el enlace", "Apagar el enlace", "Copiar enlace"):
         assert texto in src
+
+
+def test_se_presenta_como_pedidos_del_barrio_no_como_tienda_en_linea():
+    html = (RAIZ / "lambda" / "catalogo.html").read_text(encoding="utf-8")
+    assert "Mira qué hay en {{COMERCIO}} y manda tu pedido por WhatsApp." in html
+    src = (RAIZ / "web" / "pagina.src.html").read_text(encoding="utf-8")
+    for texto in (html, src):
+        bajo = texto.lower()
+        assert "tienda en línea" not in bajo and "catálogo en línea" not in bajo
+        assert not re.search(r"\bmen[uú]\b", bajo)
 
 
 def test_pagina_publica_sin_innerhtml_ni_dependencias():
@@ -121,4 +133,4 @@ process.stdout.write(JSON.stringify(f("Abarrotes La Esquina", [
         "- 2 × Coca-Cola 600 ml ($22.00 c/u)\n"
         "- 1 × Papas sal 45 g ($19.50 c/u)\n"
         "Total aproximado: $63.50\n"
-        "(Armado en el catálogo en línea; ¿me confirman si hay?)")
+        "¿Me confirman si hay?")

@@ -111,11 +111,13 @@ Para que el pedido sugerido funcione desde el primer minuto de la demo, `scripts
 python -m pytest -q
 ```
 
-Son 260 pruebas con AWS simulado (moto) y un servidor falso de Pey, sin llamadas reales. Cubren:
+Son 306 pruebas con AWS simulado (moto) y un servidor falso de Pey, sin llamadas reales. Cubren:
 - firma del webhook, avisos duplicados, pagos con monto distinto, pagos extra y la carrera entre dos pagos casi simultáneos;
 - vencimiento, cancelación y fallas de Pey;
 - validaciones de ventas y compras;
-- el corte de caja (CoDi aparte), el historial del día con el estado de cada venta y el texto del pedido por WhatsApp;
+- el corte de caja (CoDi aparte) y su exportación a CSV, el historial del día con el estado de cada venta, el recibo y el pedido por WhatsApp;
+- el catálogo en línea: enlace público de solo lectura (Lambda sin permiso de escritura, solo GET y con límite de peticiones) que nunca muestra costos ni existencias;
+- que la CLABE de quien paga nunca se guarda, se loguea ni se muestra;
 - las fórmulas de resurtido y del resumen (incluido el caso de la Coca: $2.75 contra $1.73);
 - la plantilla de CDK (tabla con RETAIN y respaldo, límites de cobro y parámetros).
 
@@ -154,7 +156,7 @@ pip install -r requirements.txt -r requirements-dev.txt
 python -m pytest -q
 ```
 
-Debe terminar con **260 passed**. Si `Activate.ps1` marca un error de permisos, corre una vez `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` y vuelve a intentarlo.
+Debe terminar con **306 passed**. Si `Activate.ps1` marca un error de permisos, corre una vez `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` y vuelve a intentarlo.
 
 ### 2. Nombre de la tienda y titular
 

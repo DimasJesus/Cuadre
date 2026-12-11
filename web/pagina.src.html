@@ -624,6 +624,9 @@ body.con-barra .principal { padding-bottom: calc(var(--alto-tab) + var(--alto-ba
 .edo-gris { background: var(--hundido); color: var(--tinta-2); }
 .detalle-venta { display: grid; gap: var(--e-2); padding: 0 var(--e-4) var(--e-3); }
 .detalle-venta .edo { justify-self: start; }
+.legal { max-width: 68ch; padding: 0 var(--e-1); }
+.legal h3 { font-size: var(--t-16); margin: var(--e-4) 0 var(--e-1); }
+.legal p { margin: 0; color: var(--tinta); line-height: 1.55; }
 .corte-codi strong { color: inherit; }
 .formula { font-size: var(--t-14); color: var(--tinta-2); margin-top: var(--e-4); max-width: 75ch; }
 .avisos-resumen { display: grid; gap: var(--e-2); margin-bottom: var(--e-3); }
@@ -911,6 +914,7 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
         <div class="mas-fila"><svg class="ico" aria-hidden="true"><use href="#i-tienda"/></svg><div style="flex:1;min-width:0"><p class="mas-tit">Catálogo en línea</p><p class="mas-sub">Un enlace para tus clientes: ven productos y precios y te mandan su pedido por WhatsApp.</p></div><button type="button" class="btn btn-secundario btn-chico" id="mas-catalogo">Compartir</button></div>
         <div class="mas-fila"><svg class="ico" aria-hidden="true"><use href="#i-camara"/></svg><div style="flex:1;min-width:0"><p class="mas-tit">Usar como escáner de la computadora</p><p class="mas-sub">Escanea con este celular y los productos llegan a la cuenta de la computadora.</p></div><button type="button" class="btn btn-secundario btn-chico" id="mas-escaner">Conectar</button></div>
         <div class="mas-fila"><svg class="ico" aria-hidden="true"><use href="#i-deshacer"/></svg><div style="flex:1;min-width:0"><p class="mas-tit">Última venta en efectivo</p><p class="mas-sub" id="mas-ultima"></p></div><button type="button" class="btn btn-secundario btn-chico" id="mas-deshacer" hidden>Deshacer</button></div>
+        <div class="mas-fila"><svg class="ico" aria-hidden="true"><use href="#i-info"/></svg><div style="flex:1;min-width:0"><p class="mas-tit">Privacidad y términos</p><p class="mas-sub">Qué datos guarda Cuadre y las reglas de uso.</p></div><div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end"><button type="button" class="btn btn-secundario btn-chico" id="mas-privacidad">Aviso de privacidad</button><button type="button" class="btn btn-secundario btn-chico" id="mas-terminos">Términos</button></div></div>
         <button type="button" class="mas-fila" id="mas-recorrido"><svg class="ico" aria-hidden="true"><use href="#i-info"/></svg>Ver el recorrido de Cuadre</button>
         <button type="button" class="mas-fila" id="salir"><svg class="ico" aria-hidden="true"><use href="#i-salir"/></svg>Salir de este dispositivo</button>
       </div>
@@ -2471,6 +2475,39 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
     obj.caja.appendChild(pie);
     enfocar(pie.querySelector("button"));
   }
+  // Textos básicos. «[correo]» lo llena el dueño de esta instalación antes de publicarla.
+  var CORREO_CONTACTO = "[correo]";
+  var ACTUALIZADO = "Última actualización: 11 de diciembre de 2026.";
+  var AVISO_PRIVACIDAD = [
+    ["Quién es responsable", "Quien opera esta instalación de Cuadre es responsable de los datos que aquí se guardan. Para cualquier duda o solicitud escribe a " + CORREO_CONTACTO + "."],
+    ["Qué datos guarda Cuadre", "Los de tu negocio: productos, precios, costos y existencias; ventas (hora, productos, total y si fue en efectivo o CoDi); compras a proveedores; cortes de caja; y si el catálogo en línea está prendido. También registros técnicos sin datos personales (por ejemplo «venta creada»), que se borran a los 30 días."],
+    ["Qué datos NO guarda", "El número de celular al que mandas un cobro: va directo a Pey para enviar la solicitud y Cuadre no lo guarda ni lo registra. Tampoco guarda la CLABE, el banco ni el nombre de quien te paga, aunque Pey los mande en el aviso de pago. El recibo y el pedido por WhatsApp solo abren WhatsApp con el texto; Cuadre no ve ni guarda a quién se los mandas."],
+    ["Para qué se usan", "Solo para que funcione Cuadre: cobrar, llevar tus ventas y existencias, sugerir qué pedir y hacer el corte. No se venden, no se usan para publicidad y Cuadre no envía información al SAT."],
+    ["Con quién se comparten", "Con Pey, para generar los cobros CoDi y avisar cuando llega un pago (monto, concepto y número de venta; y el celular si eliges «Enviar al celular»). Los datos se guardan en Amazon Web Services, en Estados Unidos (región Ohio). En el catálogo en línea, quien tenga el enlace ve solo el nombre de la tienda, los productos, sus precios y si hay o no."],
+    ["En tu dispositivo", "Este navegador guarda la clave del negocio, si ya viste el recorrido y la última venta en efectivo, para no pedírtelos cada vez. «Salir de este dispositivo» borra la clave y la última venta. El dictado por voz usa el reconocimiento de tu navegador; Cuadre solo recibe el texto. La cámara del escáner se usa en el celular y solo se envía el código leído."],
+    ["Tus derechos", "Puedes pedir acceso, corrección, cancelación u oposición (derechos ARCO) a tus datos escribiendo a " + CORREO_CONTACTO + ". Te responderemos en un máximo de 20 días hábiles."],
+    ["Cambios", "Si este aviso cambia, lo verás aquí con la fecha nueva. " + ACTUALIZADO]
+  ];
+  var TERMINOS = [
+    ["Qué es Cuadre", "Una herramienta para llevar las ventas, existencias, compras y cortes de caja de tu negocio y cobrar con CoDi. Cuadre no es un banco ni guarda tu dinero: los cobros CoDi los procesa Pey y el dinero llega directo a tu cuenta."],
+    ["Cobros", "Una venta CoDi cuenta como cobrada solo cuando llega el aviso de pago de Pey. Si llega un monto distinto, Cuadre lo marca «Pago por revisar»: revísalo en tu banco antes de entregar. Los recibos de Cuadre no son comprobantes fiscales."],
+    ["Tu clave", "La clave del negocio da acceso a todo. No la compartas; si crees que alguien más la tiene, pide que la cambien."],
+    ["Números y sugerencias", "Las ganancias, el ahorro en comisiones y las sugerencias de pedido son cálculos aproximados con tus datos; revísalos antes de decidir. Lo marcado como «simulado» o «de prueba» es de ejemplo y no es dinero real."],
+    ["Catálogo en línea", "Si lo prendes, quien tenga el enlace ve tus productos y precios. Puedes cambiar el enlace o apagarlo cuando quieras. Los pedidos llegan por WhatsApp y tú decides si los aceptas."],
+    ["Disponibilidad", "Cuadre puede tener fallas o interrupciones. Si no carga, cobra en efectivo y registra la venta después. Haz tu corte de caja con regularidad."],
+    ["Uso permitido", "Úsalo solo para tu negocio y de forma legal. No intentes entrar a datos de otros ni saturar el servicio."],
+    ["Contacto y cambios", "Dudas: " + CORREO_CONTACTO + ". Si estos términos cambian, lo verás aquí con la fecha nueva. " + ACTUALIZADO]
+  ];
+  function abrirLegal(idTit, titulo, secciones) {
+    var obj = abrirCapa({ etiqueta: idTit, amplia: true });
+    obj.caja.appendChild(cabHoja(idTit, titulo, obj));
+    var cuerpo = h("div", { clase: "legal" });
+    secciones.forEach(function (s) { cuerpo.appendChild(h("h3", { texto: s[0] })); cuerpo.appendChild(h("p", { texto: s[1] })); });
+    obj.caja.appendChild(cuerpo);
+    var cerrar = h("button", { type: "button", clase: "btn btn-fantasma btn-bloque", onclick: function () { obj.cerrar(); } }, "Cerrar");
+    obj.caja.appendChild(h("div", { clase: "hoja-pie" }, cerrar));
+    enfocar(cerrar);
+  }
   function abrirCatalogoEnLinea() {
     var obj = abrirCapa({ etiqueta: "t-catlinea" });
     obj.caja.appendChild(cabHoja("t-catlinea", "Catálogo en línea", obj));
@@ -3136,6 +3173,8 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
   $("mas-corte").addEventListener("click", function () { abrirCorte(); });
   $("mas-ventas").addEventListener("click", abrirVentasHoy);
   $("mas-catalogo").addEventListener("click", abrirCatalogoEnLinea);
+  $("mas-privacidad").addEventListener("click", function () { abrirLegal("t-privacidad", "Aviso de privacidad", AVISO_PRIVACIDAD); });
+  $("mas-terminos").addEventListener("click", function () { abrirLegal("t-terminos", "Términos de uso", TERMINOS); });
   $("btn-voz").hidden = !Reconocer;
   $("btn-voz").addEventListener("click", dictarVenta);
 

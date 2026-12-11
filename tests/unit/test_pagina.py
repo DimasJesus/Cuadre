@@ -73,6 +73,15 @@ def test_recibo_por_whatsapp_sin_guardar_telefono(pagina):
         assert prohibido not in bloque.lower()
 
 
+def test_privacidad_y_terminos_en_mas(pagina):
+    for texto in ("Aviso de privacidad", "Términos de uso", 'id="mas-privacidad"', 'id="mas-terminos"',
+                  "derechos ARCO", "Cuadre no lo guarda ni lo registra", "no son comprobantes fiscales"):
+        assert texto in pagina
+    src = (RAIZ / "web" / "pagina.src.html").read_text(encoding="utf-8")
+    assert 'var CORREO_CONTACTO = "[correo]";' in src          # lo llena el dueño
+    assert src.count("CORREO_CONTACTO") >= 4                   # privacidad (2) y términos (1) + la definición
+
+
 def test_corte_exportable(pagina):
     assert "Exportar el día (CSV)" in pagina and "Exportar la semana (CSV)" in pagina
 

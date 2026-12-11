@@ -3,6 +3,9 @@
 Uso (PowerShell, con el entorno activado y credenciales de AWS):
     python scripts/sembrar_datos.py                 # catálogo (si no existe) + historial simulado
     python scripts/sembrar_datos.py --reiniciar-catalogo   # vuelve a escribir el catálogo
+    python scripts/sembrar_datos.py --stack CuadreDemo     # la copia del jurado
+
+Se puede correr cada mañana: rellena solo los días que falten hasta AYER (ventana de 42 días).
 
 Reglas de seguridad:
 - Busca la tabla en las salidas del stack CuadreStack (no hay que copiar nombres).
@@ -93,23 +96,31 @@ def main():
     STACK_ELEGIDO = args.stack
 
     import boto3
-    from botocore.exceptions import ClientError
 
     t = boto3.resource("dynamodb", region_name=REGION).Table(nombre_tabla())
     datos = json.loads((Path(__file__).parent / "catalogo_ejemplo.json").read_text(encoding="utf-8"))
-    catalogo = datos["productos"]
-    hoy = date.fromisoformat(tienda.fecha_local())
+    r = rellenar(t, datos["productos"], date.fromisoformat(tienda.fecha_local()), args.reiniciar_catalogo)
+    print(f"Catálogo: {r['productos']} productos escritos ({len(datos['productos'])} en el archivo).")
+    print(f"Historial simulado: {r['escritos']} días escritos, {r['saltados']} días ya tenían datos (no se tocaron).")
+
+
+def rellenar(t, catalogo: list[dict], hoy: date, reiniciar_catalogo: bool = False) -> dict:
+    """Escribe el catálogo que falte y los días simulados que falten, de hace 42 días hasta AYER.
+
+    Se puede correr cada mañana: un día que ya existe (con ventas reales o simuladas de otra
+    corrida) no se toca, y hoy nunca se escribe.
+    """
+    from botocore.exceptions import ClientError
 
     existentes = {p["sk"] for p in tienda.productos(t)}
     nuevos = 0
     for p in catalogo:
-        if p["id"] in existentes and not args.reiniciar_catalogo:
+        if p["id"] in existentes and not reiniciar_catalogo:
             continue
         p = dict(p)
         p["ultima_visita"] = (hoy - timedelta(days=int(p.pop("visita_hace_dias", 0)))).isoformat()
         tienda.guardar_producto(t, p)
         nuevos += 1
-    print(f"Catálogo: {nuevos} productos escritos ({len(catalogo)} en el archivo).")
 
     h = historial(catalogo, hoy)
     precios = {p["id"]: p for p in catalogo}
@@ -129,8 +140,7 @@ def main():
                 p = precios[pid]
                 t.put_item(Item={"pk": f"UD#{pid}", "sk": f, "unidades": u, "simulado": True,
                                  "ganancia": tienda.dinero((Decimal(str(p["precio"])) - Decimal(str(p["costo"]))) * u)})
-    print(f"Historial simulado: {escritos} días escritos, {saltados} días ya tenían datos (no se tocaron).")
-
+    return {"productos": nuevos, "escritos": escritos, "saltados": saltados}
 
 if __name__ == "__main__":
     main()

@@ -240,6 +240,14 @@ Es otro despliegue igual, con su propia tabla, su propia API key de Pey y su pro
 4. Registra **PeyWebhookUrl** en la key CUADRE-DEMO y guarda su secreto como `/cuadre-demo/pey-webhook-secret`.
 5. `python scripts\sembrar_datos.py --stack CuadreDemo` para cargar el catálogo y los días simulados.
 
+**Mientras dure la evaluación, córrelo cada mañana** (con el entorno activado y tus credenciales de AWS) para que la copia siempre tenga historial hasta ayer:
+
+```powershell
+python scripts\sembrar_datos.py --stack CuadreDemo
+```
+
+Rellena solo los días que falten de los últimos 42, **hasta ayer**: nunca escribe hoy, nunca sobrescribe un día que ya tenga ventas (reales o simuladas de otra mañana) y no cambia productos que ya existen. Todo lo que agrega queda marcado como simulado. Si lo corres dos veces el mismo día, la segunda no escribe nada.
+
 `cdk deploy` a secas sigue desplegando solo `CuadreStack`.
 
 ## Limitaciones y siguientes pasos

@@ -224,3 +224,18 @@ def test_aviso_del_jurado_solo_en_la_copia(aws, monkeypatch):
     assert frase in cuerpo_ and "{{AVISO_JURADO}}" not in cuerpo_
     # va debajo de la clave
     assert cuerpo_.index('id="clave-ayuda"') < cuerpo_.index(frase) < cuerpo_.index('id="entrar"')
+
+
+def test_aviso_explica_el_dictado(pagina):
+    assert ("Si usas el dictado, tu navegador convierte la voz en texto con su propio servicio; "
+            "Cuadre solo recibe el texto.") in pagina
+    src = (RAIZ / "web" / "pagina.src.html").read_text(encoding="utf-8")
+    assert "window.SpeechRecognition || window.webkitSpeechRecognition" in src   # lo reconoce el navegador
+    assert 'api("POST", "api/voz", { texto: texto })' in src                     # al servidor solo va el texto
+
+
+def test_el_servidor_no_registra_lo_dictado(aws, capsys):
+    import api
+    r = api.handler(evento("POST", "/api/voz", {"texto": "dos cocas de seiscientos"}), None)
+    assert r["statusCode"] == 200
+    assert "cocas" not in capsys.readouterr().out

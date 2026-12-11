@@ -98,7 +98,8 @@ def test_privacidad_y_terminos_en_mas(pagina):
                   "derechos ARCO", "Cuadre no lo guarda ni lo registra", "no son comprobantes fiscales"):
         assert texto in pagina
     src = (RAIZ / "web" / "pagina.src.html").read_text(encoding="utf-8")
-    assert 'var CORREO_CONTACTO = "[correo]";' in src          # lo llena el dueño
+    assert 'var CORREO_CONTACTO = "jesuss.dmtz@gmail.com";' in src
+    assert "[correo]" not in src
     assert src.count("CORREO_CONTACTO") >= 4                   # privacidad (2) y términos (1) + la definición
 
 

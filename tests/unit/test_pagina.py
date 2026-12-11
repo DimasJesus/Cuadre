@@ -89,6 +89,15 @@ def test_seccion_del_video_oculta_mientras_no_haya_video():
     assert '<section aria-labelledby="l-video" id="l-seccion-video" hidden>' in src
 
 
+def test_buscador_no_se_encoge_en_tableta():
+    src = (RAIZ / "web" / "pagina.src.html").read_text(encoding="utf-8")
+    assert 'id="btn-conectar" aria-label="Conectar celular" title="Conectar celular"' in src
+    assert ".buscador-fila .buscador { flex: 1 1 240px; min-width: 0; }" in src     # si no cabe, su propia fila
+    assert ".buscador-fila { display: flex; flex-wrap: wrap;" in src
+    media = src.split("@media (max-width: 1279px) {")[1].split("}\n}")[0]
+    assert "#btn-conectar .btn-txt" in media                                       # solo ícono hasta 1279 px
+
+
 def test_pagina_pesa_250_kb_o_menos(pagina):
     assert len(pagina.encode("utf-8")) <= 250 * 1024
 

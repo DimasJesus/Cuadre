@@ -250,8 +250,14 @@ body.con-barra .principal { padding-bottom: calc(var(--alto-tab) + var(--alto-ba
 .buscador .entrada-texto { padding-left: 48px; padding-right: 48px; min-height: 52px; font-size: var(--t-18); border-radius: var(--r-2); }
 .buscador .entrada-texto::-webkit-search-cancel-button { display: none; }
 .buscador .btn-icono { position: absolute; right: 4px; top: 4px; }
-.buscador-fila { display: flex; gap: var(--e-2); align-items: stretch; }
-.buscador-fila .buscador { flex: 1 1 auto; min-width: 0; }
+.buscador-fila { display: flex; flex-wrap: wrap; gap: var(--e-2); align-items: stretch; }
+/* Si no caben al menos 240 px, el buscador se queda con su propia fila y los botones bajan. */
+.buscador-fila .buscador { flex: 1 1 240px; min-width: 0; }
+/* Donde la columna de productos es angosta (tableta y 1024-1279 con la cuenta al lado), «Conectar celular» va solo con ícono. */
+@media (max-width: 1279px) {
+  #btn-conectar { width: 52px; padding: 0; flex: none; }
+  #btn-conectar .btn-txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
 .buscador-fila > .btn { min-height: 52px; border-radius: var(--r-2); }
 .rec { display: grid; gap: var(--e-3); padding-top: var(--e-4); }
 .rec h2 { font-size: var(--t-22); }
@@ -881,7 +887,7 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
         </form>
         <button type="button" class="btn btn-secundario btn-solo-ico" id="btn-camara" aria-label="Escanear con la cámara" hidden><svg class="ico" aria-hidden="true"><use href="#i-camara"/></svg></button>
         <button type="button" class="btn btn-secundario btn-solo-ico" id="btn-voz" aria-label="Dictar la venta" hidden><svg class="ico" aria-hidden="true"><use href="#i-micro"/></svg></button>
-        <button type="button" class="btn btn-secundario" id="btn-conectar" hidden><svg class="ico" aria-hidden="true"><use href="#i-celular"/></svg>Conectar celular</button>
+        <button type="button" class="btn btn-secundario" id="btn-conectar" aria-label="Conectar celular" title="Conectar celular" hidden><svg class="ico" aria-hidden="true"><use href="#i-celular"/></svg><span class="btn-txt">Conectar celular</span></button>
         </div>
         <div class="escaner-estado" id="escaner-estado" role="status" hidden><svg class="ico" aria-hidden="true"><use href="#i-celular"/></svg><span class="txt" id="escaner-txt"></span><button type="button" class="btn btn-fantasma btn-chico" id="escaner-accion"></button></div>
         <div class="chips filtros" id="filtros" role="group" aria-label="Categorías"></div>

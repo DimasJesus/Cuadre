@@ -1462,11 +1462,13 @@ def resumen(t, fecha: str | None = None) -> dict:
                       "ganancia": dinero(n(it, "ingresos") - n(it, "costo_vendido")),
                       "simulado": bool(it.get("simulado", False))})
 
-    top = []
+    top, hubo_prueba = [], False
     for p in productos(t):
-        if p.get("prueba"):
-            continue
         it = t.get_item(Key={"pk": f"UD#{p['sk']}", "sk": fecha}).get("Item")
+        if p.get("prueba"):
+            # No entra en «Lo que más se vendió», pero se avisa que sí hubo ventas (de prueba).
+            hubo_prueba = hubo_prueba or bool(it and int(it.get("unidades", 0)) > 0)
+            continue
         if it and int(it.get("unidades", 0)) > 0:
             u = int(it["unidades"])
             # Ganancia guardada al momento de cada venta (con el costo de ese momento).
@@ -1494,6 +1496,7 @@ def resumen(t, fecha: str | None = None) -> dict:
         "acumulado": {"semana": acumulado(inicio_semana), "mes": acumulado(inicio_mes)},
         "promedio_7d": promedio,
         "top": top[:5],
+        "solo_prueba": not top and hubo_prueba,
         "comision_referencia": float(comision_tarjeta() * 100),
         "iva": float(iva() * 100),
     })

@@ -2823,7 +2823,7 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
     var panelGraf = h("section", { clase: "tarjeta panel", "aria-labelledby": "t-graf" }, h("h2", { id: "t-graf", texto: "Ventas de los últimos 7 días" }), graf, dias,
       haySim ? h("p", { clase: "leyenda" }, h("i", { "aria-hidden": "true" }), "Rayadas: días simulados") : null);
     var top = h("ul", { clase: "top" });
-    if (!r.top.length) top.appendChild(h("li", null, h("span", { clase: "nota", texto: "Sin ventas este día." })));
+    if (!r.top.length) top.appendChild(h("li", null, h("span", { clase: "nota", texto: r.solo_prueba ? "Solo hubo ventas de prueba." : "Sin ventas este día." })));
     r.top.forEach(function (t) {
       top.appendChild(h("li", null, h("span", { clase: "n", texto: t.nombre }), h("span", { clase: "g", texto: dinero(t.ganancia) }),
         h("span", { clase: "u", texto: plural(t.unidades, "pieza", "piezas") }), h("span", { clase: "u", style: "text-align:right", texto: "de ganancia" })));

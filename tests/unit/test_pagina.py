@@ -84,6 +84,11 @@ def test_pagina_de_inicio(pagina, texto):
     assert texto in pagina
 
 
+def test_seccion_del_video_oculta_mientras_no_haya_video():
+    src = (RAIZ / "web" / "pagina.src.html").read_text(encoding="utf-8")
+    assert '<section aria-labelledby="l-video" id="l-seccion-video" hidden>' in src
+
+
 def test_pagina_pesa_250_kb_o_menos(pagina):
     assert len(pagina.encode("utf-8")) <= 250 * 1024
 

@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Catálogo de {{COMERCIO}}</title>
+<style>
+:root {
+  --papel: #F6F4EE; --superficie: #FFFFFF; --hundido: #ECEBE4; --tinta: #1B1F1D; --tinta-2: #4A524E;
+  --linea: #DCDCD4; --borde: #8A918C; --verde: #0B5D4B; --verde-2: #084536; --verde-fondo: #E3F1EC;
+  --f: "Atkinson Hyperlegible Next", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--papel); color: var(--tinta); font: 400 16px/1.5 var(--f); padding-bottom: 150px; }
+:focus-visible { outline: 3px solid var(--tinta); outline-offset: 2px; }
+.envoltura { max-width: 720px; margin: 0 auto; padding: 16px; }
+h1 { font-size: 1.6rem; line-height: 1.2; margin: 8px 0 4px; }
+.sub { color: var(--tinta-2); margin: 0 0 16px; }
+.aviso { background: var(--verde-fondo); border-radius: 10px; padding: 12px 14px; margin: 0 0 16px; }
+label { display: block; font-weight: 700; margin-bottom: 6px; }
+input[type=search] { width: 100%; min-height: 48px; font: inherit; padding: 0 14px; border: 1px solid var(--borde); border-radius: 10px; background: var(--superficie); color: var(--tinta); }
+ul.lista { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 8px; }
+.prod { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; background: var(--superficie); border: 1px solid var(--linea); border-radius: 14px; padding: 12px 14px; }
+.prod.en-pedido { border-color: var(--verde); box-shadow: inset 0 0 0 1px var(--verde); }
+.nombre { font-weight: 700; }
+.meta { color: var(--tinta-2); font-size: .9rem; }
+.precio { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+.ctrl { grid-column: 1 / -1; display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; min-width: 48px; padding: 0 18px; border-radius: 10px; border: 1px solid var(--tinta); background: var(--superficie); color: var(--tinta); font: 700 1rem/1 var(--f); cursor: pointer; text-decoration: none; }
+.btn-primario { background: var(--verde); border-color: var(--verde); color: #fff; }
+.btn-primario:hover { background: var(--verde-2); }
+.btn[aria-disabled="true"], .btn:disabled { background: var(--hundido); border-color: transparent; color: #5E6662; cursor: not-allowed; }
+.paso { display: inline-flex; align-items: center; border: 1px solid var(--borde); border-radius: 10px; overflow: hidden; }
+.paso button { min-width: 48px; min-height: 48px; border: 0; background: var(--superficie); color: var(--tinta); font: 700 1.25rem/1 var(--f); cursor: pointer; }
+.paso output { min-width: 40px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.agotado { color: var(--tinta-2); font-weight: 700; }
+.vacio { color: var(--tinta-2); padding: 16px 0; }
+.pie { position: fixed; left: 0; right: 0; bottom: 0; background: var(--superficie); border-top: 1px solid var(--linea); padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
+.pie-in { max-width: 720px; margin: 0 auto; display: grid; gap: 8px; }
+.resumen { display: flex; justify-content: space-between; font-weight: 700; font-variant-numeric: tabular-nums; }
+.acciones { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.nota { color: var(--tinta-2); font-size: .875rem; margin: 0; }
+.solo-lector { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (prefers-reduced-motion: no-preference) { .prod { transition: border-color .15s; } }
+</style>
+</head>
+<body>
+<main class="envoltura">
+  <h1>{{COMERCIO}}</h1>
+  <p class="sub">Catálogo con precios</p>
+  <p class="aviso">Aquí no se cobra nada. Arma tu pedido y mándalo por WhatsApp a la tienda; ella te confirma si hay y cuánto es. Los precios pueden cambiar.</p>
+  <label for="busca">Buscar producto</label>
+  <input type="search" id="busca" autocomplete="off" placeholder="Ej. refresco, papas">
+  <ul class="lista" id="lista" aria-label="Productos"></ul>
+</main>
+<div class="pie">
+  <div class="pie-in">
+    <div class="resumen"><span id="cuantos">Tu pedido está vacío</span><span id="total">$0.00</span></div>
+    <div class="acciones">
+      <a class="btn btn-primario" id="pedir" target="_blank" rel="noopener" aria-disabled="true">Pedir por WhatsApp</a>
+      <button type="button" class="btn" id="vaciar" disabled>Vaciar</button>
+    </div>
+    <p class="nota">WhatsApp se abre con tu pedido escrito; tú eliges el chat de la tienda.</p>
+  </div>
+</div>
+<p class="solo-lector" id="avisos" aria-live="polite"></p>
+<script type="application/json" id="datos">{{DATOS}}</script>
+<script>
+(function () {
+  "use strict";
+  // @cliente-inicio  Mensaje del pedido (función pura: se prueba con Node)
+  var textoPedidoCliente = function (comercio, lineas) {
+    var mx = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" });
+    var total = 0;
+    var renglones = lineas.map(function (l) {
+      total += l.precio * l.cantidad;
+      return "- " + l.cantidad + " × " + l.nombre + " (" + mx.format(l.precio) + " c/u)";
+    });
+    return "Hola, quiero hacer un pedido a " + comercio + ":\n" + renglones.join("\n") +
+      "\nTotal aproximado: " + mx.format(Math.round(total * 100) / 100) + "\n(Armado en el catálogo en línea; ¿me confirman si hay?)";
+  };
+  // @cliente-fin
+  var datos = JSON.parse(document.getElementById("datos").textContent);
+  var prods = datos.productos, pedido = {};
+  var mx = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" });
+  function $(id) { return document.getElementById(id); }
+  function h(tag, attrs) {
+    var el = document.createElement(tag);
+    for (var k in attrs || {}) {
+      var v = attrs[k];
+      if (v == null || v === false) continue;
+      if (k === "texto") el.textContent = v;
+      else if (k === "clase") el.className = v;
+      else if (k.slice(0, 2) === "on") el.addEventListener(k.slice(2), v);
+      else el.setAttribute(k, v === true ? "" : v);
+    }
+    for (var i = 2; i < arguments.length; i++) if (arguments[i]) el.appendChild(arguments[i]);
+    return el;
+  }
+  function plural(n, a, b) { return n + " " + (n === 1 ? a : b); }
+  function sinAcentos(s) { return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); }
+  function lineas() {
+    return prods.filter(function (p) { return pedido[p.id]; }).map(function (p) { return { nombre: p.nombre, precio: Number(p.precio), cantidad: pedido[p.id] }; });
+  }
+  function poner(p, n, enfocarEn) {
+    n = Math.max(0, Math.min(99, n));
+    if (n) pedido[p.id] = n; else delete pedido[p.id];
+    pintar(enfocarEn ? { id: p.id, que: enfocarEn } : null);
+    $("avisos").textContent = n ? p.nombre + ": " + n + " en tu pedido." : p.nombre + " quitado de tu pedido.";
+  }
+  function pintar(foco) {
+    var q = sinAcentos($("busca").value.trim()), ul = $("lista");
+    while (ul.firstChild) ul.removeChild(ul.firstChild);
+    var vis = prods.filter(function (p) { return !q || sinAcentos(p.nombre + " " + (p.categoria || "")).indexOf(q) >= 0; });
+    if (!vis.length) ul.appendChild(h("li", { clase: "vacio", texto: prods.length ? "No hay productos con ese nombre." : "La tienda todavía no tiene productos en el catálogo." }));
+    vis.forEach(function (p) {
+      var n = pedido[p.id] || 0, ctrl;
+      if (!p.disponible) ctrl = h("span", { clase: "agotado", texto: "Agotado" });
+      else if (!n) ctrl = h("button", { type: "button", clase: "btn", "data-id": p.id, "data-que": "agregar", "aria-label": "Agregar " + p.nombre, texto: "Agregar", onclick: function () { poner(p, 1, "mas"); } });
+      else ctrl = h("span", { clase: "paso" },
+        h("button", { type: "button", "data-id": p.id, "data-que": "menos", "aria-label": "Una menos de " + p.nombre, texto: "−", onclick: function () { poner(p, n - 1, n - 1 ? "menos" : "agregar"); } }),
+        h("output", { "aria-label": "Cantidad de " + p.nombre, texto: String(n) }),
+        h("button", { type: "button", "data-id": p.id, "data-que": "mas", "aria-label": "Una más de " + p.nombre, texto: "+", disabled: n >= 99, onclick: function () { poner(p, n + 1, "mas"); } }));
+      ul.appendChild(h("li", { clase: "prod" + (n ? " en-pedido" : "") },
+        h("span", null, h("span", { clase: "nombre", texto: p.nombre }), p.categoria ? h("span", { clase: "meta", texto: " · " + p.categoria }) : null),
+        h("span", { clase: "precio", texto: mx.format(Number(p.precio)) }),
+        h("span", { clase: "ctrl" }, ctrl)));
+    });
+    var ls = lineas(), piezas = 0, total = 0;
+    ls.forEach(function (l) { piezas += l.cantidad; total += l.precio * l.cantidad; });
+    $("cuantos").textContent = piezas ? "Tu pedido: " + plural(piezas, "artículo", "artículos") : "Tu pedido está vacío";
+    $("total").textContent = mx.format(Math.round(total * 100) / 100);
+    var pedir = $("pedir");
+    if (ls.length) { pedir.href = "https://wa.me/?text=" + encodeURIComponent(textoPedidoCliente(datos.comercio, ls)); pedir.removeAttribute("aria-disabled"); }
+    else { pedir.removeAttribute("href"); pedir.setAttribute("aria-disabled", "true"); }
+    $("vaciar").disabled = !ls.length;
+    if (foco) {
+      var b = ul.querySelector('[data-id="' + CSS.escape(foco.id) + '"][data-que="' + foco.que + '"]');
+      if (b) b.focus();
+    }
+  }
+  $("busca").addEventListener("input", function () { pintar(); });
+  $("vaciar").addEventListener("click", function () { pedido = {}; pintar(); $("avisos").textContent = "Pedido vacío."; $("busca").focus(); });
+  pintar();
+})();
+</script>
+</body>
+</html>

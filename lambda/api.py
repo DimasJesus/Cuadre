@@ -16,6 +16,8 @@ Rutas:
   POST /api/voz                   interpreta una venta dictada ({"texto"}) -> líneas de la cuenta
   GET  /api/cortes?fecha=        efectivo esperado del día y cortes hechos
   GET  /api/cortes?fecha=&dias=  1 o 7 días con totales y cortes, para exportar a CSV (solo lectura)
+  GET  /api/catalogo             si el catálogo en línea está prendido y su token
+  POST /api/catalogo             {activo, nuevo?} prenderlo, apagarlo o cambiar el enlace
   POST /api/cortes               {fondo, contado} corte de caja de hoy: cuadra / faltan / sobran
   GET  /api/resumen?fecha=AAAA-MM-DD
 
@@ -289,6 +291,13 @@ def handler(event, context):
         if recurso == "/api/cortes" and metodo == "POST":
             datos = _json_body(event)
             return json_resp(201, tienda.crear_corte(t, datos.get("fondo"), datos.get("contado")))
+        if recurso == "/api/catalogo" and metodo == "GET":
+            return json_resp(200, tienda.estado_catalogo(t))
+        if recurso == "/api/catalogo" and metodo == "POST":
+            datos = _json_body(event)
+            estado = tienda.cambiar_catalogo(t, datos.get("activo"), datos.get("nuevo", False))
+            log(msg="catalogo en linea", activo=estado["activo"], nuevo=datos.get("nuevo", False))
+            return json_resp(200, estado)
         if metodo == "GET" and recurso == "/api/resumen":
             fecha = (event.get("queryStringParameters") or {}).get("fecha")
             if fecha and not _FECHA.match(fecha):

@@ -1263,6 +1263,51 @@ def crear_corte(t, fondo, contado) -> dict:
     return _vista_corte(corte)
 
 
+# ---------------------------------------------------------------- catálogo en línea (enlace público)
+
+CLAVE_CATALOGO = {"pk": "CONFIG", "sk": "CATALOGO"}
+
+
+def estado_catalogo(t) -> dict:
+    """Para el tendero: si el enlace está prendido y su token."""
+    c = t.get_item(Key=CLAVE_CATALOGO).get("Item") or {}
+    activo = bool(c.get("activo")) and bool(c.get("token"))
+    return {"activo": activo, "token": c.get("token") if activo else None}
+
+
+def cambiar_catalogo(t, activo, nuevo=False) -> dict:
+    """Prende o apaga el enlace. `nuevo` cambia el token: el enlace anterior deja de servir."""
+    import secrets
+    if not isinstance(activo, bool) or not isinstance(nuevo, bool):
+        raise ErrorVenta("Solicitud inválida.")
+    actual = t.get_item(Key=CLAVE_CATALOGO).get("Item") or {}
+    token = actual.get("token")
+    if activo and (nuevo or not token):
+        token = secrets.token_urlsafe(18)
+    item = {**CLAVE_CATALOGO, "activo": activo, "ts": ahora()}
+    if token:
+        item["token"] = token
+    t.put_item(Item=item)
+    return estado_catalogo(t)
+
+
+def catalogo_publico(t, token: str) -> list[dict] | None:
+    """Solo lectura. None si el enlace no existe o está apagado.
+
+    Sale solo nombre, precio, categoría y si hay o no (nunca costo, existencia exacta,
+    proveedor, código ni productos de prueba o servicios).
+    """
+    import hmac
+    c = t.get_item(Key=CLAVE_CATALOGO).get("Item") or {}
+    real = c.get("token")
+    if not (c.get("activo") and real and isinstance(token, str)
+            and hmac.compare_digest(token.encode(), str(real).encode())):
+        return None
+    return _a_json([{"id": p["sk"], "nombre": p["nombre"], "precio": p["precio"], "categoria": categoria_de(p),
+                     "disponible": Decimal(str(p.get("existencia", 0))) > 0}
+                    for p in productos(t) if not p.get("prueba") and not p.get("servicio")])
+
+
 # ---------------------------------------------------------------- resurtido
 
 def _unidades_por_dia(t, pid: str, desde: str, hasta: str) -> dict[str, int]:

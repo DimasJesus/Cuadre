@@ -908,6 +908,7 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
         </details>
         <div class="mas-fila"><svg class="ico" aria-hidden="true"><use href="#i-billete"/></svg><div style="flex:1;min-width:0"><p class="mas-tit">Corte de caja</p><p class="mas-sub">Cuenta el efectivo y compáralo con lo que debería haber.</p></div><button type="button" class="btn btn-secundario btn-chico" id="mas-corte">Hacer corte</button></div>
         <div class="mas-fila"><svg class="ico" aria-hidden="true"><use href="#i-lista"/></svg><div style="flex:1;min-width:0"><p class="mas-tit">Ventas de hoy</p><p class="mas-sub">Toca una venta para ver el detalle, cancelar un cobro o deshacer un efectivo.</p></div><button type="button" class="btn btn-secundario btn-chico" id="mas-ventas">Ver</button></div>
+        <div class="mas-fila"><svg class="ico" aria-hidden="true"><use href="#i-tienda"/></svg><div style="flex:1;min-width:0"><p class="mas-tit">Catálogo en línea</p><p class="mas-sub">Un enlace para tus clientes: ven productos y precios y te mandan su pedido por WhatsApp.</p></div><button type="button" class="btn btn-secundario btn-chico" id="mas-catalogo">Compartir</button></div>
         <div class="mas-fila"><svg class="ico" aria-hidden="true"><use href="#i-camara"/></svg><div style="flex:1;min-width:0"><p class="mas-tit">Usar como escáner de la computadora</p><p class="mas-sub">Escanea con este celular y los productos llegan a la cuenta de la computadora.</p></div><button type="button" class="btn btn-secundario btn-chico" id="mas-escaner">Conectar</button></div>
         <div class="mas-fila"><svg class="ico" aria-hidden="true"><use href="#i-deshacer"/></svg><div style="flex:1;min-width:0"><p class="mas-tit">Última venta en efectivo</p><p class="mas-sub" id="mas-ultima"></p></div><button type="button" class="btn btn-secundario btn-chico" id="mas-deshacer" hidden>Deshacer</button></div>
         <button type="button" class="mas-fila" id="mas-recorrido"><svg class="ico" aria-hidden="true"><use href="#i-info"/></svg>Ver el recorrido de Cuadre</button>
@@ -2470,6 +2471,52 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
     obj.caja.appendChild(pie);
     enfocar(pie.querySelector("button"));
   }
+  function abrirCatalogoEnLinea() {
+    var obj = abrirCapa({ etiqueta: "t-catlinea" });
+    obj.caja.appendChild(cabHoja("t-catlinea", "Catálogo en línea", obj));
+    var cuerpo = h("div", { "aria-live": "polite" }, h("p", { clase: "nota", texto: "Cargando…" }));
+    var err = h("div", { role: "alert" });
+    var pie = h("div", { clase: "hoja-pie" });
+    obj.caja.appendChild(cuerpo); obj.caja.appendChild(err); obj.caja.appendChild(pie);
+    function mandar(datos, boton, msg) {
+      boton.setAttribute("aria-busy", "true"); vaciar(err);
+      api("POST", "api/catalogo", datos).then(function (r) { pintar(r); toast(msg, { icono: "check" }); },
+        function (e) { boton.removeAttribute("aria-busy"); err.appendChild(h("div", { clase: "aviso aviso-rojo" }, icono("alerta"), h("span", { texto: e.message }))); });
+    }
+    function pintar(r) {
+      vaciar(cuerpo); vaciar(pie);
+      cuerpo.appendChild(h("p", { clase: "nota", texto: "Tus clientes ven solo el nombre de la tienda, los productos, sus precios y si hay o no. Nunca ven costos, cuántas piezas tienes ni tus ventas. Desde ahí no se puede cobrar ni cambiar nada." }));
+      if (!r.activo) {
+        cuerpo.appendChild(h("p", { texto: "El enlace está apagado." }));
+        var prender = h("button", { type: "button", clase: "btn btn-primario btn-lg btn-bloque" }, icono("check"), "Prender el enlace");
+        prender.addEventListener("click", function () { mandar({ activo: true }, prender, "Catálogo en línea prendido."); });
+        pie.appendChild(prender);
+        enfocar(prender);
+        return;
+      }
+      var url = new URL("catalogo/" + r.token, location.href.split("#")[0].split("?")[0]).href;
+      cuerpo.appendChild(h("p", null, h("strong", { texto: "El enlace está prendido." })));
+      cuerpo.appendChild(h("p", { clase: "cifra", style: "word-break:break-all;font-size:.95rem", texto: url }));
+      var copiar = h("button", { type: "button", clase: "btn btn-secundario" }, "Copiar enlace");
+      copiar.addEventListener("click", function () { copiarTexto(url, "Enlace copiado."); });
+      var ver = h("a", { clase: "btn btn-secundario", href: url, target: "_blank", rel: "noopener" }, "Ver como cliente");
+      var wa = h("a", { clase: "btn btn-primario btn-lg btn-bloque", target: "_blank", rel: "noopener",
+        href: "https://wa.me/?text=" + encodeURIComponent("Ya puedes ver los productos y precios de " + COMERCIO + " y mandarnos tu pedido: " + url) }, icono("celular"), "Mandar por WhatsApp");
+      var nuevo = h("button", { type: "button", clase: "btn btn-fantasma" }, "Cambiar el enlace");
+      var armado = false;
+      nuevo.addEventListener("click", function () {
+        if (!armado) { armado = true; nuevo.textContent = "Toca otra vez: el enlace anterior deja de servir"; anunciar("Toca otra vez para cambiar el enlace. El anterior dejará de servir."); return; }
+        mandar({ activo: true, nuevo: true }, nuevo, "Enlace nuevo listo. El anterior ya no sirve.");
+      });
+      var apagar = h("button", { type: "button", clase: "btn btn-fantasma" }, "Apagar el enlace");
+      apagar.addEventListener("click", function () { mandar({ activo: false }, apagar, "Catálogo en línea apagado."); });
+      pie.appendChild(wa);
+      pie.appendChild(h("div", { style: "display:flex;flex-wrap:wrap;gap:8px" }, copiar, ver));
+      pie.appendChild(h("div", { style: "display:flex;flex-wrap:wrap;gap:8px" }, nuevo, apagar));
+      enfocar(wa);
+    }
+    api("GET", "api/catalogo").then(pintar, function (e) { vaciar(cuerpo); err.appendChild(h("div", { clase: "aviso aviso-rojo" }, icono("alerta"), h("span", { texto: e.message }))); });
+  }
   function abrirVentasHoy() {
     var obj = abrirCapa({ etiqueta: "t-vhoy", amplia: true });
     obj.caja.appendChild(cabHoja("t-vhoy", "Ventas de hoy", obj));
@@ -3088,6 +3135,7 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
   $("mas-recorrido").addEventListener("click", recorrido);
   $("mas-corte").addEventListener("click", function () { abrirCorte(); });
   $("mas-ventas").addEventListener("click", abrirVentasHoy);
+  $("mas-catalogo").addEventListener("click", abrirCatalogoEnLinea);
   $("btn-voz").hidden = !Reconocer;
   $("btn-voz").addEventListener("click", dictarVenta);
 

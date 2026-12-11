@@ -78,7 +78,7 @@ class CuadreStack(Stack):
 
         grupos = {}
 
-        def funcion(id_: str, handler: str, timeout: int, params: list[str]) -> _lambda.Function:
+        def funcion(id_: str, handler: str, timeout: int, params: list[str], solo_lectura: bool = False) -> _lambda.Function:
             grupos[id_] = logs.LogGroup(
                 self, f"{id_}Logs",
                 retention=logs.RetentionDays.ONE_MONTH,
@@ -94,7 +94,10 @@ class CuadreStack(Stack):
                 environment=entorno,
                 log_group=grupos[id_],
             )
-            tabla.grant_read_write_data(fn)
+            if solo_lectura:
+                tabla.grant_read_data(fn)
+            else:
+                tabla.grant_read_write_data(fn)
             for nombre in params:
                 ssm.StringParameter.from_secure_string_parameter_attributes(
                     self, f"{id_}-{nombre}", parameter_name=f"{ssm_prefix}/{nombre}",
@@ -103,8 +106,11 @@ class CuadreStack(Stack):
 
         api_fn = funcion("ApiFn", "api.handler", 15, [PARAM_PEY_API_KEY, PARAM_CLAVE_TIENDA])
         webhook_fn = funcion("PeyWebhookFn", "webhook.handler", 15, [PARAM_PEY_WEBHOOK_SECRET])
+        # Catálogo en línea: público, solo lectura en la tabla y sin acceso a SSM.
+        catalogo_fn = funcion("CatalogoFn", "catalogo.handler", 10, [], solo_lectura=True)
 
         limite_cobro = apigw.MethodDeploymentOptions(throttling_rate_limit=2, throttling_burst_limit=5)
+        limite_publico = apigw.MethodDeploymentOptions(throttling_rate_limit=5, throttling_burst_limit=10)
         api = apigw.RestApi(
             self, "CuadreApi",
             rest_api_name="cuadre-api",
@@ -115,7 +121,8 @@ class CuadreStack(Stack):
                 method_options={"/api/ventas/POST": limite_cobro,
                                 "/api/escaner/vincular/POST": limite_cobro,
                                 "/api/ventas/{id}/celular/POST": limite_cobro,
-                                "/api/voz/POST": limite_cobro},
+                                "/api/voz/POST": limite_cobro,
+                                "/catalogo/{token}/GET": limite_publico},
             ),
         )
         integ = apigw.LambdaIntegration(api_fn)
@@ -149,6 +156,12 @@ class CuadreStack(Stack):
         raiz.add_resource("surtir").add_method("GET", integ)
         raiz.add_resource("compras").add_method("POST", integ)
         raiz.add_resource("resumen").add_method("GET", integ)
+        catalogo = raiz.add_resource("catalogo")
+        catalogo.add_method("GET", integ)
+        catalogo.add_method("POST", integ)
+        # Público y solo GET: ningún otro método existe en esta ruta.
+        api.root.add_resource("catalogo").add_resource("{token}").add_method(
+            "GET", apigw.LambdaIntegration(catalogo_fn))
         api.root.add_resource("webhook").add_resource("pey").add_method(
             "POST", apigw.LambdaIntegration(webhook_fn))
 

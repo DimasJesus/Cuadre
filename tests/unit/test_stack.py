@@ -24,10 +24,10 @@ def test_tabla_se_conserva_y_tiene_respaldo(plantilla):
     })
 
 
-def test_dos_lambdas_python_313(plantilla):
+def test_tres_lambdas_python_313(plantilla):
     fns = plantilla.find_resources("AWS::Lambda::Function")
     handlers = sorted(f["Properties"]["Handler"] for f in fns.values())
-    assert handlers == ["api.handler", "webhook.handler"]
+    assert handlers == ["api.handler", "catalogo.handler", "webhook.handler"]
     assert all(f["Properties"]["Runtime"] == "python3.13" for f in fns.values())
 
 
@@ -106,6 +106,28 @@ def test_alarmas_del_cobro(plantilla):
     patrones = sorted(f["Properties"]["FilterPattern"] for f in filtros.values())
     assert patrones == ['"consulta a pey falló"', '"webhook pey rechazado"']
     plantilla.resource_count_is("AWS::SNS::Topic", 0)        # sin correo configurado no hay tema
+
+
+def test_catalogo_publico_solo_lee_solo_get_y_con_limite(plantilla):
+    fn_id = next(k for k, f in plantilla.find_resources("AWS::Lambda::Function").items()
+                 if f["Properties"]["Handler"] == "catalogo.handler")
+    rol = plantilla.find_resources("AWS::Lambda::Function")[fn_id]["Properties"]["Role"]["Fn::GetAtt"][0]
+    acciones = set()
+    for pol in plantilla.find_resources("AWS::IAM::Policy").values():
+        if {"Ref": rol} in pol["Properties"]["Roles"]:
+            for st in pol["Properties"]["PolicyDocument"]["Statement"]:
+                acciones |= set(st["Action"] if isinstance(st["Action"], list) else [st["Action"]])
+    assert acciones and all(a.startswith(("dynamodb:Get", "dynamodb:Query", "dynamodb:Scan", "dynamodb:BatchGet",
+                                          "dynamodb:ConditionCheck", "dynamodb:Describe")) for a in acciones), acciones
+    assert not any(a.startswith("ssm:") for a in acciones)
+    metodos = [m["Properties"] for m in plantilla.find_resources("AWS::ApiGateway::Method").values()
+               if fn_id in str(m["Properties"].get("Integration", {}))]
+    assert [m["HttpMethod"] for m in metodos] == ["GET"] and all(m["AuthorizationType"] == "NONE" for m in metodos)
+    plantilla.has_resource_properties("AWS::ApiGateway::Stage", {
+        "MethodSettings": Match.array_with([Match.object_like({
+            "HttpMethod": "GET", "ResourcePath": "/~1catalogo~1{token}", "ThrottlingRateLimit": 5,
+            "ThrottlingBurstLimit": 10})]),
+    })
 
 
 def test_alarmas_por_correo_si_se_pide():

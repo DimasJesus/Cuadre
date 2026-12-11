@@ -2370,6 +2370,18 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
   function metodoTxt(v) { return v.metodo === "efectivo" ? "Efectivo" : v.canal === "celular" ? "Celular (CoDi)" : "CoDi"; }
   function horaTxt(ts) { return new Date(ts * 1000).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" }); }
   function sePuedeDeshacer(v) { return v.metodo === "efectivo" && v.estado === "pagada" && Date.now() / 1000 - v.hora <= 5 * 60 - 10; }
+  // @recibo-inicio  Recibo por WhatsApp (función pura: se prueba con Node). No guarda ni pide el teléfono.
+  var textoRecibo = function (comercio, v) {
+    var mx = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" });
+    var cuando = new Date(v.hora * 1000).toLocaleString("es-MX", { day: "2-digit", month: "2-digit", year: "numeric",
+      hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
+    var metodo = v.metodo === "efectivo" ? "Efectivo" : v.canal === "celular" ? "CoDi (cobro al celular)" : "CoDi";
+    var renglones = v.items.map(function (i) { return "- " + i.cantidad + " × " + i.nombre; });
+    return "Recibo de " + comercio + "\n" + cuando + " · Venta " + v.numero + "\n\n" + renglones.join("\n") +
+      "\n\nTotal: " + mx.format(Number(v.total) || 0) + "\nPago: " + metodo +
+      "\n\nGracias por su compra.\nEste recibo no es un comprobante fiscal.";
+  };
+  // @recibo-fin
   function sePuedeCancelar(v) { return v.metodo === "codi" && (v.estado === "pendiente" || v.estado === "vencida"); }
   function pintarHistorial(panel, fecha, cuantas, sinTitulo) {
     if (!sinTitulo) panel.appendChild(h("h2", { id: "t-hist", texto: "Ventas del día" }));
@@ -2416,6 +2428,11 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
     var pie = h("div", { clase: "hoja-pie" });
     function hecho(msg) { obj.cerrar(); toast(msg, { icono: "check" }); if (vista === "resumen") cargarResumen(); else if (alCambiar) alCambiar(); }
     function fallo(boton) { return function (e) { boton.removeAttribute("aria-busy"); vaciar(err).appendChild(h("div", { clase: "aviso aviso-rojo" }, icono("alerta"), h("span", { texto: e.message }))); }; }
+    if (v.estado === "pagada") {
+      pie.appendChild(h("a", { clase: "btn btn-secundario btn-lg btn-bloque", href: "https://wa.me/?text=" + encodeURIComponent(textoRecibo(COMERCIO, v)),
+        target: "_blank", rel: "noopener" }, icono("celular"), "Mandar recibo"));
+      pie.appendChild(h("p", { clase: "nota", texto: "Abre WhatsApp con el recibo escrito; tú eliges al cliente. Cuadre no guarda su número." }));
+    }
     if (sePuedeCancelar(v)) {
       var armado = false;
       var cancelar = h("button", { type: "button", clase: "btn btn-secundario btn-lg btn-bloque" }, icono("x"), "Cancelar este cobro");

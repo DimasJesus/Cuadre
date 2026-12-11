@@ -69,10 +69,6 @@ def _js(texto: str) -> str:
             .replace("\u2028", "\\u2028").replace("\u2029", "\\u2029"))
 
 
-# Solo en la copia del jurado (CuadreDemo): dónde está la clave.
-_AVISO_JURADO = '<p class="ayuda aviso-jurado">¿Eres del jurado? La clave está en las instrucciones de prueba.</p>'
-
-
 def _pagina() -> dict:
     global _plantilla
     if _plantilla is None:
@@ -82,8 +78,7 @@ def _pagina() -> dict:
               .replace("{{TITULAR_JS}}", _js(os.environ.get("TITULAR_CUENTA", "")))
               .replace("{{TITULAR}}", html.escape(os.environ.get("TITULAR_CUENTA", "")))
               .replace("{{COMISION}}", html.escape(f"{tienda.comision_tarjeta() * 100:.2f}"))
-              .replace("{{IVA}}", html.escape(f"{tienda.iva() * 100:.0f}"))
-              .replace("{{AVISO_JURADO}}", _AVISO_JURADO if os.environ.get("AVISO_JURADO") == "si" else ""))
+              .replace("{{IVA}}", html.escape(f"{tienda.iva() * 100:.0f}")))
     return {
         "statusCode": 200,
         "headers": {

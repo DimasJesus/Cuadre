@@ -173,7 +173,6 @@ button { font: inherit; color: inherit; }
 .entrada-frase { font-family: var(--f-display); font-weight: 700; font-size: var(--t-20); margin-top: calc(-1 * var(--e-3)); }
 .entrada-cifra { background: var(--verde-fondo); border-radius: var(--r-1); padding: var(--e-3) var(--e-4); }
 .entrada-cifra strong { color: var(--verde); }
-.aviso-jurado { margin-top: var(--e-2); font-weight: 700; }
 .landing { grid-column: 1 / -1; width: 100%; max-width: 1040px; margin: 0 auto; padding: var(--e-6) var(--e-5) var(--e-7); display: grid; gap: var(--e-7); }
 .landing h2 { font-family: var(--f-display); font-size: var(--t-28); letter-spacing: -.01em; margin-bottom: var(--e-4); }
 .landing h3 { font-size: var(--t-18); margin: var(--e-2) 0 var(--e-1); }
@@ -817,7 +816,6 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
           <button type="button" id="ver-clave" class="btn-icono" aria-label="Mostrar la clave" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-ojo"/></svg></button>
         </div>
         <p id="clave-ayuda" class="ayuda">Solo se guarda en este dispositivo.</p>
-{{AVISO_JURADO}}
         <p id="clave-error" class="error-campo" role="alert" hidden></p>
       </div>
       <button class="btn btn-primario btn-lg btn-bloque" type="submit" id="entrar">Entrar</button>

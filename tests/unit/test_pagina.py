@@ -215,17 +215,6 @@ def test_sin_imagenes_externas_en_la_cabecera(pagina):
     assert "og:image" not in cabeza and "https://" not in cabeza
 
 
-def test_aviso_del_jurado_solo_en_la_copia(aws, monkeypatch):
-    import api
-    frase = "¿Eres del jurado? La clave está en las instrucciones de prueba."
-    assert frase not in api.handler(evento("GET", "/", clave=None), None)["body"]
-    monkeypatch.setenv("AVISO_JURADO", "si")
-    cuerpo_ = api.handler(evento("GET", "/", clave=None), None)["body"]
-    assert frase in cuerpo_ and "{{AVISO_JURADO}}" not in cuerpo_
-    # va debajo de la clave
-    assert cuerpo_.index('id="clave-ayuda"') < cuerpo_.index(frase) < cuerpo_.index('id="entrar"')
-
-
 def test_aviso_explica_el_dictado(pagina):
     assert ("Si usas el dictado, tu navegador convierte la voz en texto con su propio servicio; "
             "Cuadre solo recibe el texto.") in pagina

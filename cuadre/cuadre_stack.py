@@ -41,10 +41,9 @@ def titular_obligatorio(app) -> str:
 class CuadreStack(Stack):
 
     def __init__(self, scope: Construct, construct_id: str, *, ssm_prefix: str = SSM_PREFIX,
-                 comercio: str | None = None, jurado: bool = False, **kwargs) -> None:
+                 comercio: str | None = None, **kwargs) -> None:
         """ssm_prefix y comercio permiten una copia aparte (p. ej. la demo para jueces) con su
-        propia tabla, su propia API key de Pey y su propia clave, sin tocar la del negocio.
-        jurado=True agrega en la entrada «¿Eres del jurado? La clave está en las instrucciones de prueba.»"""
+        propia tabla, su propia API key de Pey y su propia clave, sin tocar la del negocio."""
         super().__init__(scope, construct_id, **kwargs)
 
         ctx = self.node.try_get_context
@@ -75,8 +74,6 @@ class CuadreStack(Stack):
             "VIGENCIA_QR": "600",
             "VIGENCIA_PN": "360",
         }
-        if jurado:
-            entorno["AVISO_JURADO"] = "si"
         codigo = _lambda.Code.from_asset("lambda", exclude=["__pycache__", "*.pyc"])
 
         grupos = {}

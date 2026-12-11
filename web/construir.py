@@ -18,7 +18,7 @@ from pathlib import Path
 
 WEB = Path(__file__).resolve().parent
 FUENTES = WEB / "fuentes"
-MARCADORES = ("{{COMERCIO}}", "{{TITULAR_JS}}", "{{COMISION}}", "{{IVA}}", "{{TITULAR}}", "{{AVISO_JURADO}}")
+MARCADORES = ("{{COMERCIO}}", "{{TITULAR_JS}}", "{{COMISION}}", "{{IVA}}", "{{TITULAR}}")
 
 fuentes = [("Bricolage Grotesque", 700, "brico-700.woff2"),
            ("Atkinson Hyperlegible Next", 400, "atk-400.woff2"),

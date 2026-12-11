@@ -73,6 +73,35 @@ def test_recibo_por_whatsapp_sin_guardar_telefono(pagina):
         assert prohibido not in bloque.lower()
 
 
+def test_corte_exportable(pagina):
+    assert "Exportar el día (CSV)" in pagina and "Exportar la semana (CSV)" in pagina
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="se necesita Node.js")
+def test_csv_del_corte(tmp_path):
+    datos = {"desde": "2026-12-05", "hasta": "2026-12-06", "dias": [
+        {"fecha": "2026-12-05", "ventas_efectivo": 10, "compras_efectivo": 0, "ventas_codi": 50.5, "simulado": True, "cortes": []},
+        {"fecha": "2026-12-06", "ventas_efectivo": 22, "compras_efectivo": 18, "ventas_codi": 0, "simulado": False, "cortes": [
+            {"ts": 1765044000, "fondo": 100, "ventas_efectivo": 22, "compras_efectivo": 18, "esperado": 104,
+             "contado": 99, "diferencia": -5, "resultado": "faltan"}]}]}
+    (tmp_path / "d.json").write_text(json.dumps(datos), encoding="utf-8")
+    (tmp_path / "probar.js").write_text("""
+const fs = require("fs");
+const src = fs.readFileSync(process.argv[2], "utf8");
+const cuerpo = src.split("// @csv-inicio")[1].split("// @csv-fin")[0];
+const f = new Function(cuerpo.replace(/^[^\\n]*\\n/, "") + "; return csvCorte;")();
+process.stdout.write(JSON.stringify(f(JSON.parse(fs.readFileSync(process.argv[3], "utf8")))));
+""", encoding="utf-8")
+    out = subprocess.run(["node", str(tmp_path / "probar.js"), str(RAIZ / "web" / "pagina.src.html"),
+                          str(tmp_path / "d.json")], capture_output=True, check=True)
+    assert json.loads(out.stdout.decode("utf-8")).split("\r\n") == [
+        "Fecha,Hora del corte,Fondo,Ventas en efectivo,Pagos a proveedores con efectivo,Debía haber,Contado,"
+        "Diferencia,Resultado,Cobros con CoDi (en el banco),Datos simulados",
+        "2026-12-05,Sin corte,,10.00,0.00,,,,,50.50,Sí",
+        "2026-12-06,12:00,100.00,22.00,18.00,104.00,99.00,-5.00,Faltan,0.00,No",
+        ""]
+
+
 @pytest.mark.skipif(shutil.which("node") is None, reason="se necesita Node.js")
 def test_texto_del_recibo(tmp_path):
     venta = {"numero": "21", "hora": 1765472145, "metodo": "codi", "canal": "celular", "total": "37.50",

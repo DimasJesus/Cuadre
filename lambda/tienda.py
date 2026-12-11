@@ -1203,6 +1203,43 @@ def datos_corte(t, fecha: str | None = None) -> dict:
     })
 
 
+def cortes_rango(t, hasta: str | None = None, dias: int = 1) -> dict:
+    """Para exportar a CSV: por día, los totales de caja, lo cobrado con CoDi y los cortes hechos.
+
+    Solo lectura. `dias` va de 1 (el día) a 7 (la semana que termina en `hasta`, contándolo).
+    """
+    from boto3.dynamodb.conditions import Key
+    if dias not in (1, 7):
+        raise ErrorVenta("Solo se puede exportar un día o una semana.")
+    h = date.fromisoformat(hasta or fecha_local())
+    desde = (h - timedelta(days=dias - 1)).isoformat()
+    hasta = h.isoformat()
+
+    def todo(**kw):
+        items, r = [], t.query(**kw)
+        items += r.get("Items", [])
+        while "LastEvaluatedKey" in r:
+            r = t.query(ExclusiveStartKey=r["LastEvaluatedKey"], **kw)
+            items += r.get("Items", [])
+        return items
+
+    por_dia = {i["sk"]: i for i in todo(KeyConditionExpression=Key("pk").eq("DIA") & Key("sk").between(desde, hasta))}
+    cortes = todo(KeyConditionExpression=Key("pk").eq("CORTE") & Key("sk").between(f"{desde}#", f"{hasta}#~"))
+    salida = []
+    for k in range(dias):
+        f = (h - timedelta(days=dias - 1 - k)).isoformat()
+        dia = por_dia.get(f, {})
+        salida.append({
+            "fecha": f,
+            "ventas_efectivo": dinero(dia.get("ventas_efectivo", 0)),
+            "compras_efectivo": dinero(dia.get("compras_efectivo", 0)),
+            "ventas_codi": dinero(dia.get("ventas_codi", 0)),
+            "simulado": bool(dia.get("simulado", False)),
+            "cortes": [_vista_corte(c) for c in sorted(cortes, key=lambda c: c["sk"]) if c["fecha"] == f],
+        })
+    return _a_json({"desde": desde, "hasta": hasta, "dias": salida})
+
+
 def crear_corte(t, fondo, contado) -> dict:
     """Corte de caja de hoy: esperado = fondo + ventas en efectivo − compras pagadas con efectivo.
 

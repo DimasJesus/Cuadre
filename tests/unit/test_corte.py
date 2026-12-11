@@ -67,6 +67,41 @@ def test_cortes_de_otro_dia(aws):
     assert api.handler(evento("GET", "/api/cortes", query={"fecha": "ayer"}), None)["statusCode"] == 400
 
 
+def exportar(dias, fecha=None):
+    q = {"dias": dias, **({"fecha": fecha} if fecha else {})}
+    return api.handler(evento("GET", "/api/cortes", query=q), None)
+
+
+def test_exportar_el_dia_y_la_semana(aws):
+    t = aws["tabla"]
+    vender([{"id": "coca600", "cantidad": 1}])                            # 2026-12-06: 22 en efectivo
+    cuerpo(corte(100, 122))
+    t.update_item(Key={"pk": "DIA", "sk": "2026-12-03"}, UpdateExpression="ADD ventas_codi :v, ventas_efectivo :e",
+                  ExpressionAttributeValues={":v": 50, ":e": 10})
+    t.update_item(Key={"pk": "DIA", "sk": "2026-11-29"}, UpdateExpression="ADD ventas_efectivo :e",
+                  ExpressionAttributeValues={":e": 999})                  # 8 días antes: fuera de la semana
+    d = cuerpo(exportar("1"))
+    assert [x["fecha"] for x in d["dias"]] == ["2026-12-06"]
+    assert d["dias"][0]["ventas_efectivo"] == 22 and d["dias"][0]["cortes"][0]["resultado"] == "cuadra"
+    s = cuerpo(exportar("7"))
+    assert s["desde"] == "2026-11-30" and s["hasta"] == "2026-12-06"
+    assert [x["fecha"] for x in s["dias"]] == [f"2026-11-30"] + [f"2026-12-0{k}" for k in range(1, 7)]
+    tres = next(x for x in s["dias"] if x["fecha"] == "2026-12-03")
+    assert tres["ventas_codi"] == 50 and tres["ventas_efectivo"] == 10 and tres["cortes"] == []
+    assert sum(x["ventas_efectivo"] for x in s["dias"]) == 32
+
+
+@pytest.mark.parametrize("dias, fecha", [("3", None), ("0", None), ("semana", None), ("7", "ayer")])
+def test_exportar_invalido(aws, dias, fecha):
+    assert exportar(dias, fecha)["statusCode"] == 400
+
+
+def test_exportar_no_cambia_nada(aws):
+    antes = aws["tabla"].scan()["Items"]
+    exportar("7")
+    assert aws["tabla"].scan()["Items"] == antes
+
+
 def test_codi_se_muestra_aparte_y_no_entra_en_la_caja(aws):
     t = aws["tabla"]
     t.update_item(Key={"pk": "DIA", "sk": "2026-12-06"}, UpdateExpression="ADD ventas_codi :v",

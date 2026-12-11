@@ -2468,6 +2468,25 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
     obj.caja.appendChild(panel);
     pintarHistorial(panel, hoyLocal(), 0, true);
   }
+  // @csv-inicio  Corte de caja a CSV (función pura: se prueba con Node). Un renglón por corte; un día sin corte sale con sus totales.
+  var csvCorte = function (r) {
+    function celda(x) { var s = x == null ? "" : String(x); return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
+    function m(x) { return x == null ? "" : (Math.round(Number(x) * 100) / 100).toFixed(2); }
+    function hora(ts) { return new Date(ts * 1000).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Mexico_City" }); }
+    var RES = { cuadra: "Cuadra", faltan: "Faltan", sobran: "Sobran" };
+    var filas = [["Fecha", "Hora del corte", "Fondo", "Ventas en efectivo", "Pagos a proveedores con efectivo", "Debía haber",
+      "Contado", "Diferencia", "Resultado", "Cobros con CoDi (en el banco)", "Datos simulados"]];
+    r.dias.forEach(function (d) {
+      var sim = d.simulado ? "Sí" : "No";
+      if (!d.cortes.length) filas.push([d.fecha, "Sin corte", "", m(d.ventas_efectivo), m(d.compras_efectivo), "", "", "", "", m(d.ventas_codi), sim]);
+      d.cortes.forEach(function (c) {
+        filas.push([d.fecha, hora(c.ts), m(c.fondo), m(c.ventas_efectivo), m(c.compras_efectivo), m(c.esperado), m(c.contado),
+          m(c.diferencia), RES[c.resultado] || c.resultado, m(d.ventas_codi), sim]);
+      });
+    });
+    return filas.map(function (f) { return f.map(celda).join(","); }).join("\r\n") + "\r\n";
+  };
+  // @csv-fin
   function abrirCorte(alGuardar) {
     var obj = abrirCapa({ etiqueta: "t-hcorte", amplia: true });
     obj.caja.appendChild(cabHoja("t-hcorte", "Corte de caja", obj));
@@ -2516,7 +2535,24 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
           if (alGuardar) alGuardar(cr);
         }).catch(function (e) { guardarBtn.removeAttribute("aria-busy"); err.appendChild(h("div", { clase: "aviso aviso-rojo" }, icono("alerta"), h("span", { texto: e.message }))); });
       });
-      obj.caja.appendChild(h("div", { clase: "hoja-pie" }, guardarBtn));
+      function exportar(dias, boton) {
+        boton.setAttribute("aria-busy", "true"); vaciar(err);
+        api("GET", "api/cortes?dias=" + dias + "&fecha=" + d.fecha).then(function (r) {
+          boton.removeAttribute("aria-busy");
+          var blob = new Blob(["﻿" + csvCorte(r)], { type: "text/csv;charset=utf-8" });
+          var a = h("a", { href: URL.createObjectURL(blob), download: "corte-" + (dias === 1 ? r.hasta : r.desde + "-a-" + r.hasta) + ".csv", hidden: true });
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(function () { URL.revokeObjectURL(a.href); }, 10000);
+          toast(dias === 1 ? "Corte del día descargado." : "Corte de la semana descargado.", { icono: "check" });
+        }).catch(function (e) { boton.removeAttribute("aria-busy"); err.appendChild(h("div", { clase: "aviso aviso-rojo" }, icono("alerta"), h("span", { texto: e.message }))); });
+      }
+      var expDia = h("button", { type: "button", clase: "btn btn-secundario" }, "Exportar el día (CSV)");
+      var expSem = h("button", { type: "button", clase: "btn btn-secundario" }, "Exportar la semana (CSV)");
+      expDia.addEventListener("click", function () { exportar(1, expDia); });
+      expSem.addEventListener("click", function () { exportar(7, expSem); });
+      obj.caja.appendChild(h("div", { clase: "hoja-pie" }, guardarBtn,
+        h("div", { style: "display:flex;flex-wrap:wrap;gap:8px;margin-top:8px" }, expDia, expSem),
+        h("p", { clase: "nota", texto: "El archivo se abre en Excel o Google Sheets. La semana son los últimos 7 días, contando hoy." })));
       pintar();
       enfocar(contado);
     }).catch(function (e) { vaciar(cuerpo).appendChild(h("div", { clase: "aviso aviso-rojo" }, icono("alerta"), h("span", { texto: e.message }))); });

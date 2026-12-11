@@ -15,6 +15,7 @@ Rutas:
   GET  /api/ventas?fecha=        historial: ventas cobradas del día
   POST /api/voz                   interpreta una venta dictada ({"texto"}) -> líneas de la cuenta
   GET  /api/cortes?fecha=        efectivo esperado del día y cortes hechos
+  GET  /api/cortes?fecha=&dias=  1 o 7 días con totales y cortes, para exportar a CSV (solo lectura)
   POST /api/cortes               {fondo, contado} corte de caja de hoy: cuadra / faltan / sobran
   GET  /api/resumen?fecha=AAAA-MM-DD
 
@@ -273,9 +274,17 @@ def handler(event, context):
             return json_resp(201, tienda.registrar_compra(t, datos.get("proveedor"), datos.get("items"),
                                                           datos.get("pagado_con", "efectivo")))
         if recurso == "/api/cortes" and metodo == "GET":
-            fecha = (event.get("queryStringParameters") or {}).get("fecha")
+            qs = event.get("queryStringParameters") or {}
+            fecha = qs.get("fecha")
             if fecha and not _FECHA.match(fecha):
                 return json_resp(400, {"error": "Fecha inválida (AAAA-MM-DD)."})
+            if "dias" in qs:   # para exportar a CSV (1 = el día, 7 = la semana)
+                if qs["dias"] not in ("1", "7"):
+                    return json_resp(400, {"error": "Solo se puede exportar un día o una semana."})
+                try:
+                    return json_resp(200, tienda.cortes_rango(t, fecha, int(qs["dias"])))
+                except ValueError:
+                    return json_resp(400, {"error": "Fecha inválida (AAAA-MM-DD)."})
             return json_resp(200, tienda.datos_corte(t, fecha))
         if recurso == "/api/cortes" and metodo == "POST":
             datos = _json_body(event)

@@ -67,6 +67,14 @@ def test_token_equivocado_cambiado_o_apagado_no_sirve(aws):
     assert prender()["token"] == nuevo                                            # al volver a prender sirve el mismo
 
 
+def test_enlace_apagado_o_falso_lo_dice_claro(aws):
+    token = prender()["token"]
+    api.handler(evento("POST", "/api/catalogo", {"activo": False}), None)
+    for r in (ver(token), ver("tokenfalso1234567890abc"), ver(token, "POST")):
+        assert "Este enlace de pedidos no está disponible.</h1><p>Pídele a la tienda el enlace nuevo.</p>" in r["body"]
+        assert "catálogo" not in r["body"].lower()
+
+
 def test_no_cambia_nada(aws):
     token = prender()["token"]
     antes = aws["tabla"].scan()["Items"]

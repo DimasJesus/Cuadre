@@ -40,9 +40,9 @@ def _resp(status: int, cuerpo: str) -> dict:
 def _no_disponible(status: int = 404) -> dict:
     return _resp(status, "<!DOCTYPE html><html lang=\"es-MX\"><head><meta charset=\"utf-8\">"
                          "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
-                         "<title>Catálogo no disponible</title></head><body style=\"font:18px/1.5 system-ui,sans-serif;"
-                         "color:#1B1F1D;max-width:32rem;margin:3rem auto;padding:0 1rem\"><h1>Este catálogo no está "
-                         "disponible</h1><p>Pídele a la tienda el enlace nuevo.</p></body></html>")
+                         "<title>Enlace de pedidos no disponible</title></head><body style=\"font:18px/1.5 system-ui,sans-serif;"
+                         "color:#1B1F1D;max-width:32rem;margin:3rem auto;padding:0 1rem\"><h1>Este enlace de pedidos no está "
+                         "disponible.</h1><p>Pídele a la tienda el enlace nuevo.</p></body></html>")
 
 
 def handler(event, context):

@@ -1393,13 +1393,21 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
     t.menos.hidden = !n;
     if (brinco && n && !reducido.matches) { t.el.classList.remove("sumo"); void t.el.offsetWidth; t.el.classList.add("sumo"); }
   }
+  var MAX_DISTINTOS = 20;   // el servidor acepta hasta 20 productos distintos por venta
+  function cabe(id, n) {
+    if (n <= 0 || carrito[id] || Object.keys(carrito).length < MAX_DISTINTOS) return true;
+    toast("Esta venta ya tiene " + MAX_DISTINTOS + " productos distintos. Cóbrala y empieza otra.", { error: true });
+    return false;
+  }
   function agregar(id, n, brinco) {
+    if (!cabe(id, n)) return;
     var c = (carrito[id] || 0) + n;
     if (c <= 0) delete carrito[id]; else carrito[id] = Math.min(c, 999);
     actualizarTarjeta(id, brinco && n > 0);
     pintarCuenta();
   }
   function fijar(id, n) {
+    if (!cabe(id, n)) return;
     if (n <= 0) delete carrito[id]; else carrito[id] = Math.min(n, 999);
     actualizarTarjeta(id, false);
     pintarCuenta();
@@ -1475,6 +1483,7 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
     pintarCuenta();
     if (cuentaAbierta) enfocar($("lineas").querySelector("button") || $("cerrar-cuenta"));
     toast("Quitaste " + (p ? p.nombre : "el producto") + " de la cuenta.", { icono: "basura", accion: { texto: "Deshacer", fn: function () {
+      if (!cabe(id, n)) return;
       carrito[id] = Math.min((carrito[id] || 0) + n, 999); actualizarTarjeta(id, false); pintarCuenta();
     } } });
   }

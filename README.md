@@ -6,6 +6,15 @@ Proyecto para el Hackatón México 2026 (Pey · CoDi). © 2026 Jesús Dimas. Tod
 
 ---
 
+## Pruébalo
+
+Copia para el jurado: **https://zs72lx3rmd.execute-api.us-east-2.amazonaws.com/prod/**
+
+- La clave de la tienda está en las instrucciones de prueba de la entrega (no se publica aquí).
+- Es una tienda de prueba con datos simulados marcados como tales; lo que vendas ahí es real dentro de esa copia y no toca los datos del negocio.
+- El producto **«Prueba CoDi ($0.01)»** genera un cobro CoDi **real** de un centavo: si lo pagas desde la app de tu banco, el centavo llega a la cuenta del autor y la pantalla cambia sola a «Pago recibido».
+- Para ver el resto sin pagar: cobra en efectivo, revisa **Surtir** (qué pedir), **Resumen** y **Más → Corte de caja**.
+
 ## El problema
 
 En la tienda de la esquina el margen es de centavos. Un tendero lo explicaba así en un grupo de comerciantes: la Coca-Cola de 600 ml le cuesta **$19.25** y la vende en **$22.00**, así que gana **$2.75**. Si el cliente paga con tarjeta, la terminal cobra 3.99 % más IVA (**$1.02**), y él no puede pasarle esa comisión al cliente. Le quedan **$1.73**: la terminal se lleva más de un tercio de su ganancia.
@@ -27,8 +36,10 @@ No es solo una caja para cobrar: sirve para **proteger el margen y resurtir con 
 | Paso | Llamada |
 |---|---|
 | El tendero cobra con CoDi | `POST /codi/qr` con el monto calculado en el servidor, una vigencia de 600 s (nunca 0, porque sin vigencia se podría pagar varias veces), el concepto `"{tienda} V{número}"` y la metadata `{"venta": id}` |
-| El cliente paga en su app bancaria | Pey envía `codi.qr.payment_received` a `POST /webhook/pey` |
+| …o manda el cobro al celular del cliente | `POST /codi/pn` con el mismo monto, concepto y metadata, el número de 10 dígitos y una vigencia de 360 s. El teléfono va directo a Pey: Cuadre no lo guarda ni lo registra |
+| El cliente paga en su app bancaria | Pey envía `codi.qr.payment_received` o `codi.pn.payment_received` a `POST /webhook/pey` |
 | Cuadre confirma | Verifica la firma (Standard Webhooks), aplica el pago **una sola vez** y la página del tendero cambia a "pagada" en menos de 2 s |
+| Si el aviso tarda (consulta de respaldo) | Si a los 20 s no ha llegado el aviso, mientras la pantalla espera Cuadre le pregunta a Pey (máximo una vez cada 15 s por venta): `GET /transaction/codi/qr/{id}` para el QR y `GET /transaction/{id}` para el cobro al celular. Un pago encontrado así pasa por las mismas reglas que el aviso (mismo `transactionId`, así que nunca se aplica dos veces) |
 
 La pantalla del QR dice claramente quién cobra y cuánto: el monto, el concepto y "En tu banco aparecerá como: {titular}" (regla 7.3).
 
@@ -45,10 +56,10 @@ flowchart LR
   WH --> DB
 ```
 
-- **AWS CDK (Python):** API Gateway, 2 Lambdas en Python 3.13 y 1 tabla de DynamoDB (región us-east-2).
+- **AWS CDK (Python):** API Gateway, 3 Lambdas en Python 3.13 (la API del tendero, el webhook de Pey y los pedidos por WhatsApp, que solo puede leer) y 1 tabla de DynamoDB (región us-east-2).
 - **Secretos en SSM Parameter Store** (SecureString): `/cuadre/pey-api-key`, `/cuadre/pey-webhook-secret`, `/cuadre/clave-tienda`. No hay ningún secreto en el código.
 - Las Lambdas solo usan la librería estándar de Python y boto3, así que no hay dependencias que empaquetar.
-- **La página** es un solo archivo (`lambda/pagina.html`) que sirve la Lambda, sin nada externo. Su versión legible está en `web/pagina.src.html`; `python web/construir.py` incrusta las fuentes y comprime el CSS y el JavaScript (de ~237 KB a ~184 KB). Para cambiar la página: edita `web/pagina.src.html`, corre `cd web && npm ci && cd ..` una vez y luego `python web/construir.py`.
+- **La página** es un solo archivo (`lambda/pagina.html`) que sirve la Lambda, sin nada externo. Su versión legible está en `web/pagina.src.html`; `python web/construir.py` incrusta las fuentes y comprime el CSS y el JavaScript (queda en unos 217 KB). Para cambiar la página: edita `web/pagina.src.html`, corre `cd web && npm ci && cd ..` una vez y luego `python web/construir.py`.
 
 ## Reglas a prueba de errores (poka-yoke)
 
@@ -111,7 +122,7 @@ Para que el pedido sugerido funcione desde el primer minuto de la demo, `scripts
 python -m pytest -q
 ```
 
-Son 306 pruebas con AWS simulado (moto) y un servidor falso de Pey, sin llamadas reales. Cubren:
+Son **328 pruebas** con AWS simulado (moto) y un servidor falso de Pey, sin llamadas reales. Cubren:
 - firma del webhook, avisos duplicados, pagos con monto distinto, pagos extra y la carrera entre dos pagos casi simultáneos;
 - vencimiento, cancelación y fallas de Pey;
 - validaciones de ventas y compras;
@@ -156,7 +167,7 @@ pip install -r requirements.txt -r requirements-dev.txt
 python -m pytest -q
 ```
 
-Debe terminar con **306 passed**. Si `Activate.ps1` marca un error de permisos, corre una vez `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` y vuelve a intentarlo.
+Deben pasar todas (el número está en la sección [Pruebas](#pruebas)). Si `Activate.ps1` marca un error de permisos, corre una vez `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` y vuelve a intentarlo.
 
 ### 2. Nombre de la tienda y titular
 
@@ -257,8 +268,18 @@ Rellena solo los días que falten de los últimos 42, **hasta ayer**: nunca escr
 - Siguientes pasos:
   - estacionalidad real (meses de historia);
   - pagarle al proveedor con CoDi (el proveedor necesitaría su propia cuenta);
-  - lectura de códigos con la cámara del celular;
   - varios usuarios por tienda.
+
+## Capturas
+
+Las imágenes van en `docs/img/`. Cada una se muestra aquí solo cuando el archivo existe: para agregarla, súbela con ese nombre y quita los `<!--` `-->` de su renglón (una prueba revisa que el README no apunte a imágenes que no existen).
+
+<!-- ![Vender: productos y cuenta](docs/img/01-vender.png) -->
+<!-- ![El QR que ve el cliente](docs/img/02-qr-cliente.png) -->
+<!-- ![Pago recibido](docs/img/03-pago-recibido.png) -->
+<!-- ![Efectivo: cuánto dar de cambio](docs/img/04-efectivo-cambio.png) -->
+<!-- ![Surtir: qué pedir al repartidor](docs/img/05-surtir.png) -->
+<!-- ![Resumen y corte de caja](docs/img/06-resumen-corte.png) -->
 
 ## Código reutilizado
 

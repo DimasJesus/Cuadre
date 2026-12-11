@@ -73,6 +73,21 @@ def test_recibo_por_whatsapp_sin_guardar_telefono(pagina):
         assert prohibido not in bloque.lower()
 
 
+@pytest.mark.parametrize("texto", [
+    "Tu dinero es tuyo.", "Cómo funciona", "Pon tus productos", "Cobra", "Cuadra",
+    "Hecho para", "Tienditas", "Puestos", "Misceláneas",
+    "Preguntas frecuentes", "¿Cuadre le manda mis ventas al SAT?", "¿Es seguro?", "¿Cuánto cobra? ¿Hay comisiones?",
+    "Aquí va el video", "Video o GIF de un cobro real con Cuadre: pendiente.",   # espacio para el video, marcado
+    'id="l-privacidad"', 'id="l-terminos"',
+])
+def test_pagina_de_inicio(pagina, texto):
+    assert texto in pagina
+
+
+def test_pagina_pesa_250_kb_o_menos(pagina):
+    assert len(pagina.encode("utf-8")) <= 250 * 1024
+
+
 def test_privacidad_y_terminos_en_mas(pagina):
     for texto in ("Aviso de privacidad", "Términos de uso", 'id="mas-privacidad"', 'id="mas-terminos"',
                   "derechos ARCO", "Cuadre no lo guarda ni lo registra", "no son comprobantes fiscales"):

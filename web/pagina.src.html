@@ -139,7 +139,7 @@ button { font: inherit; color: inherit; }
 .chip .punto { width: 10px; height: 10px; border-radius: 50%; background: var(--cat); }
 
 /* ---------- entrada */
-.entrada { min-height: 100dvh; display: grid; }
+.entrada { min-height: 100dvh; display: grid; align-content: start; }
 .entrada-panel { width: 100%; max-width: 480px; margin: 0 auto; padding: var(--e-7) var(--e-5) var(--e-5); display: flex; flex-direction: column; justify-content: center; gap: var(--e-5); }
 .marca-grande { display: flex; align-items: center; gap: var(--e-3); color: var(--verde); }
 .marca-grande .logo { width: 52px; height: 52px; }
@@ -164,9 +164,28 @@ button { font: inherit; color: inherit; }
 .asiento.final { border-bottom: 3px double var(--tinta); }
 .asiento.final .cifra { color: var(--verde); font-size: var(--t-22); }
 .libreta .nota { margin-top: var(--e-3); }
+.entrada-lema { font-size: var(--t-18); color: var(--tinta-2); margin-top: calc(-1 * var(--e-3)); }
+.landing { grid-column: 1 / -1; width: 100%; max-width: 1040px; margin: 0 auto; padding: var(--e-6) var(--e-5) var(--e-7); display: grid; gap: var(--e-7); }
+.landing h2 { font-family: var(--f-display); font-size: var(--t-28); letter-spacing: -.01em; margin-bottom: var(--e-4); }
+.landing h3 { font-size: var(--t-18); margin: var(--e-2) 0 var(--e-1); }
+.landing p { color: var(--tinta-2); }
+.l-pasos, .para { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--e-4); }
+.l-pasos li, .para li { display: block; background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--r-2); padding: var(--e-5); }
+.paso-num { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--verde); color: #fff; font-weight: 700; }
+.para .ico { width: 28px; height: 28px; color: var(--verde); }
+.video-espacio { margin: 0; }
+.video-marco { aspect-ratio: 16 / 9; max-width: 720px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--e-2); border: 2px dashed var(--borde); border-radius: var(--r-2); background: var(--hundido); color: var(--tinta-2); font-weight: 700; }
+.video-marco .ico { width: 36px; height: 36px; }
+.video-espacio figcaption { margin-top: var(--e-2); }
+.faq { background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--r-2); padding: 0 var(--e-4); margin-bottom: var(--e-2); }
+.faq summary { min-height: 52px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
+.faq p { padding-bottom: var(--e-4); }
+.landing-pie { text-align: center; color: var(--tinta-2); }
+.btn-enlace { min-height: 44px; padding: 0 var(--e-2); border: 0; background: none; color: var(--verde); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+@media (min-width: 720px) { .l-pasos, .para { grid-template-columns: repeat(3, 1fr); } }
 @media (min-width: 1024px) {
   .entrada { grid-template-columns: minmax(440px, 1fr) 1fr; }
-  .entrada-panel { padding: var(--e-7); }
+  .entrada-panel { padding: var(--e-7); min-height: 100dvh; }
   .entrada-ejemplo { align-items: center; background: var(--hundido); padding: var(--e-7); }
 }
 
@@ -769,7 +788,8 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
 <div id="entrada" class="entrada" hidden>
   <div class="entrada-panel">
     <div class="marca-grande"><svg class="logo" aria-hidden="true"><use href="#logo"/></svg><span>Cuadre</span></div>
-    <h1 class="entrada-titulo">Cobra con CoDi sin comisión de terminal y cuadra tu caja.</h1>
+    <h1 class="entrada-titulo">Tu dinero es tuyo.</h1>
+    <p class="entrada-lema">Cobra con CoDi sin comisión de terminal, lleva tus ventas y cuadra tu caja desde el celular.</p>
     <p class="entrada-tienda">Negocio: <strong>{{COMERCIO}}</strong></p>
     <form id="form-entrada" novalidate>
       <div class="campo">
@@ -787,6 +807,39 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
   <aside class="entrada-ejemplo" aria-labelledby="ej-titulo">
     <div class="libreta" id="libreta"></div>
   </aside>
+  <div class="landing">
+    <section aria-labelledby="l-como">
+      <h2 id="l-como">Cómo funciona</h2>
+      <ol class="l-pasos">
+        <li><span class="paso-num" aria-hidden="true">1</span><h3>Pon tus productos</h3><p>Escribe nombre, precio y costo, o escanea el código de barras con la cámara del celular.</p></li>
+        <li><span class="paso-num" aria-hidden="true">2</span><h3>Cobra</h3><p>Muestra el QR de CoDi o manda el cobro al celular del cliente. El dinero llega directo a tu cuenta y la pantalla cambia sola a «Pago recibido». También registras lo que cobras en efectivo.</p></li>
+        <li><span class="paso-num" aria-hidden="true">3</span><h3>Cuadra</h3><p>Al cerrar haces el corte de caja: Cuadre te dice cuánto debería haber, cuánto cobraste con CoDi y qué te conviene pedir al proveedor.</p></li>
+      </ol>
+    </section>
+    <section aria-labelledby="l-video">
+      <h2 id="l-video">Míralo en una tienda</h2>
+      <figure class="video-espacio">
+        <div class="video-marco" role="img" aria-label="Espacio para el video de Cuadre (todavía no está)"><svg class="ico" aria-hidden="true"><use href="#i-camara"/></svg><span>Aquí va el video</span></div>
+        <figcaption class="nota">Video o GIF de un cobro real con Cuadre: pendiente.</figcaption>
+      </figure>
+    </section>
+    <section aria-labelledby="l-para">
+      <h2 id="l-para">Hecho para</h2>
+      <ul class="para">
+        <li><svg class="ico" aria-hidden="true"><use href="#i-tienda"/></svg><h3>Tienditas</h3><p>Abarrotes y tiendas de la esquina con refrescos, botanas y básicos.</p></li>
+        <li><svg class="ico" aria-hidden="true"><use href="#i-caja"/></svg><h3>Puestos</h3><p>Puestos de mercado, tianguis y comida que cobran rápido y en la calle.</p></li>
+        <li><svg class="ico" aria-hidden="true"><use href="#i-lista"/></svg><h3>Misceláneas</h3><p>Papelerías y misceláneas con muchos productos distintos y poco tiempo.</p></li>
+      </ul>
+    </section>
+    <section aria-labelledby="l-faq">
+      <h2 id="l-faq">Preguntas frecuentes</h2>
+      <details class="faq"><summary>¿Cuadre le manda mis ventas al SAT?</summary><p>No. Cuadre no envía información al SAT. Tus obligaciones fiscales siguen siendo tuyas, y los recibos de Cuadre no son comprobantes fiscales (no son facturas).</p></details>
+      <details class="faq"><summary>¿Es seguro?</summary><p>Cuadre no toca tu dinero: los cobros CoDi los procesa Pey y llegan directo a tu cuenta. Para entrar se necesita la clave de tu negocio. Cuadre no guarda el celular de tus clientes ni su CLABE. Una venta cuenta como cobrada solo cuando llega el aviso del pago.</p></details>
+      <details class="faq"><summary>¿Cuánto cobra? ¿Hay comisiones?</summary><p>Cuadre no se queda con ningún porcentaje de tus ventas. Con CoDi no pagas la comisión de una terminal de tarjeta, que es de {{COMISION}} % más IVA en el ejemplo de esta página. Las condiciones de tu cuenta con Pey las consultas con Pey.</p></details>
+      <details class="faq"><summary>¿Necesito una terminal o una computadora?</summary><p>No. Funciona en el navegador del celular. Si tienes computadora, el celular puede servir como escáner.</p></details>
+    </section>
+    <p class="landing-pie"><button type="button" class="btn-enlace" id="l-privacidad">Aviso de privacidad</button> · <button type="button" class="btn-enlace" id="l-terminos">Términos de uso</button></p>
+  </div>
 </div>
 
 <div id="app" class="app" hidden>
@@ -3175,6 +3228,8 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
   $("mas-catalogo").addEventListener("click", abrirCatalogoEnLinea);
   $("mas-privacidad").addEventListener("click", function () { abrirLegal("t-privacidad", "Aviso de privacidad", AVISO_PRIVACIDAD); });
   $("mas-terminos").addEventListener("click", function () { abrirLegal("t-terminos", "Términos de uso", TERMINOS); });
+  $("l-privacidad").addEventListener("click", function () { abrirLegal("t-privacidad", "Aviso de privacidad", AVISO_PRIVACIDAD); });
+  $("l-terminos").addEventListener("click", function () { abrirLegal("t-terminos", "Términos de uso", TERMINOS); });
   $("btn-voz").hidden = !Reconocer;
   $("btn-voz").addEventListener("click", dictarVenta);
 

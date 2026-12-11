@@ -47,5 +47,7 @@ def test_la_clabe_del_pagador_no_se_guarda_ni_se_loguea_ni_se_devuelve(pey, aws,
 def test_la_pagina_no_muestra_numeros_de_cuenta():
     src = (RAIZ / "web" / "pagina.src.html").read_text(encoding="utf-8")
     assert not re.search(r"(?<![\d.])\d{16,18}(?![\d.])", src)       # ni CLABE ni tarjeta escritas
-    # La palabra solo sale en el aviso de privacidad, para decir que no se guarda.
-    assert src.lower().count("clabe") == 1 and "Tampoco guarda la CLABE" in src
+    # La palabra solo sale para decir que NO se guarda (aviso de privacidad y preguntas frecuentes).
+    for m in re.finditer(r"clabe", src, re.I):
+        frase = src[max(0, m.start() - 80):m.start()]
+        assert "Tampoco guarda" in frase or "no guarda" in frase, frase

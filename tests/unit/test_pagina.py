@@ -98,6 +98,18 @@ def test_buscador_no_se_encoge_en_tableta():
     assert "#btn-conectar .btn-txt" in media                                       # solo ícono hasta 1279 px
 
 
+def test_vender_entre_1024_y_1279_cabe_en_una_linea_y_dos_columnas():
+    """Con la barra de Windows (17 px), a 1024 px quedan 1024-17-240-360-2*24 = 359 px para el catálogo:
+    buscador 200 + micrófono 52 + celular 52 + 2 huecos de 8 = 320, y 2 columnas de 148 + 12 = 308."""
+    src = (RAIZ / "web" / "pagina.src.html").read_text(encoding="utf-8")
+    media = src.split("@media (min-width: 1024px) and (max-width: 1279px) {")[1].split("\n}")[0]
+    assert ".catalogo { padding: var(--e-5); }" in media
+    assert ".buscador-fila .buscador { flex-basis: 200px; }" in media
+    assert "minmax(148px, 1fr)" in media
+    disponible = 1024 - 17 - 240 - 360 - 2 * 24
+    assert 200 + 52 + 52 + 2 * 8 <= disponible and 2 * 148 + 12 <= disponible
+
+
 def test_pagina_pesa_250_kb_o_menos(pagina):
     assert len(pagina.encode("utf-8")) <= 250 * 1024
 

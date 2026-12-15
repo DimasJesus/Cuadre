@@ -400,6 +400,12 @@ body.con-barra .principal { padding-bottom: calc(var(--alto-tab) + var(--alto-ba
   .cuenta-pie { padding: var(--e-5); }
   .barra-cobro, .velo-cuenta { display: none !important; }
 }
+/* 1024–1279 px (con barra de desplazamiento de Windows): buscador, micrófono y «Conectar celular» en una línea y 2 columnas */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .catalogo { padding: var(--e-5); }
+  .buscador-fila .buscador { flex-basis: 200px; }
+  .rejilla { grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); }
+}
 @media (min-width: 1440px) {
   .vender { grid-template-columns: minmax(0, 1fr) 400px; }
   .rejilla { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--e-4); }

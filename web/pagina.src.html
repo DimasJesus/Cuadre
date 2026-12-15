@@ -621,6 +621,7 @@ body.con-barra .principal { padding-bottom: calc(var(--alto-tab) + var(--alto-ba
 .estrella .etq-e { font-size: var(--t-18); font-weight: 700; color: var(--verde-claro); }
 .estrella .cifra { font-size: clamp(2.75rem, 11vw, 4.5rem); line-height: 1; }
 .estrella .sub { color: #E3F1EC; max-width: 46ch; }
+.estrella .sim-e { margin-top: calc(var(--e-2) * -1); font-weight: 700; }
 .estrella .pie-e { display: flex; flex-wrap: wrap; gap: var(--e-2) var(--e-5); align-items: center; padding-top: var(--e-3); margin-top: var(--e-2); border-top: 1px solid rgba(255, 255, 255, .2); }
 .estrella .pie-e strong { font-family: var(--f-display); font-size: var(--t-20); }
 .kpi { padding: var(--e-4); display: grid; gap: 4px; align-content: start; min-width: 0; }
@@ -2783,11 +2784,11 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
     var estrella = h("section", { clase: "estrella", "aria-labelledby": "t-estrella" },
       h("p", { clase: "etq-e", id: "t-estrella", texto: titulo }),
       h("p", { clase: "cifra", texto: dinero(mes.ahorro_comisiones) }),
+      mes.simulado ? h("p", { clase: "sub sim-e", texto: "(incluye días simulados)" }) : null,
       h("p", { clase: "sub", texto: "que se habría llevado una terminal de tarjeta. Tarifa de referencia: " + r.comision_referencia + " % + IVA." }),
       h("div", { clase: "pie-e" },
         h("span", null, "Últimos 7 días" + (sem.desde ? " (" + diaCorto(sem.desde).slice(4) + "–" + diaCorto(r.fecha).slice(4) + ") " : " "), h("strong", { texto: dinero(sem.ahorro_comisiones) })),
-        h("span", null, "Ganancia del mes ", h("strong", { texto: dinero(mes.ganancia) })),
-        mes.simulado ? h("span", { clase: "etiqueta etiqueta-blanca", texto: "Incluye días simulados" }) : null));
+        h("span", null, "Ganancia del mes ", h("strong", { texto: dinero(mes.ganancia) }))));
     var deltaEl = null, p = r.promedio_7d;
     if (p && r.fecha === hoy) {
       deltaEl = h("span", { clase: "delta", texto: "Tu promedio diario: " + dinero(p.ganancia) + (p.simulado ? " (simulado)" : "") });

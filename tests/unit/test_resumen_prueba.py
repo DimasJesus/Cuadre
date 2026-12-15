@@ -41,3 +41,16 @@ def test_prueba_y_ventas_reales(aws):
 def test_la_pagina_lo_dice():
     src = (RAIZ / "web" / "pagina.src.html").read_text(encoding="utf-8")
     assert 'r.solo_prueba ? "Solo hubo ventas de prueba." : "Sin ventas este día."' in src
+
+
+def test_este_mes_conservaste_avisa_si_incluye_dias_simulados(aws):
+    import tienda
+    from datetime import date, timedelta
+    ayer = (date.fromisoformat(tienda.fecha_local()) - timedelta(days=1))
+    if ayer.month == date.fromisoformat(tienda.fecha_local()).month:
+        aws["tabla"].put_item(Item={"pk": "DIA", "sk": ayer.isoformat(), "simulado": True, "ingresos": 100,
+                                    "costo_vendido": 60, "ahorro_comisiones": 1})
+        assert resumen()["acumulado"]["mes"]["simulado"] is True
+    src = (RAIZ / "web" / "pagina.src.html").read_text(encoding="utf-8")
+    cifra = 'h("p", { clase: "cifra", texto: dinero(mes.ahorro_comisiones) }),'
+    assert cifra + '\n      mes.simulado ? h("p", { clase: "sub sim-e", texto: "(incluye días simulados)" }) : null,' in src

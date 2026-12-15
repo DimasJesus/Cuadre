@@ -185,7 +185,8 @@
     },
     {
       "id": "prueba",
-      "nombre": "Prueba CoDi ($0.01)",
+      "nombre": "Cobro de prueba · $0.01",
+      "descripcion": "Comprueba que CoDi funciona con tu banco",
       "categoria": "Abarrotes",
       "precio": 0.01,
       "costo": 0,

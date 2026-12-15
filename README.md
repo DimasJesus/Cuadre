@@ -12,7 +12,7 @@ Copia para el jurado: **https://zs72lx3rmd.execute-api.us-east-2.amazonaws.com/p
 
 - La clave de la tienda está en las instrucciones de prueba de la entrega (no se publica aquí).
 - Es una tienda de prueba con datos simulados marcados como tales; lo que vendas ahí es real dentro de esa copia y no toca los datos del negocio.
-- El producto **«Prueba CoDi ($0.01)»** genera un cobro CoDi **real** de un centavo: si lo pagas desde la app de tu banco, el centavo llega a la cuenta del autor y la pantalla cambia sola a «Pago recibido».
+- El producto **«Cobro de prueba · $0.01»** («Comprueba que CoDi funciona con tu banco») genera un cobro CoDi **real** de un centavo: si lo pagas desde la app de tu banco, el centavo llega a la cuenta del autor y la pantalla cambia sola a «Pago recibido».
 - Para ver el resto sin pagar: cobra en efectivo, revisa **Surtir** (qué pedir), **Resumen** y **Más → Corte de caja**.
 
 ## El problema
@@ -122,7 +122,7 @@ Para que el pedido sugerido funcione desde el primer minuto de la demo, `scripts
 python -m pytest -q
 ```
 
-Son **334 pruebas** con AWS simulado (moto) y un servidor falso de Pey, sin llamadas reales. Cubren:
+Son **338 pruebas** con AWS simulado (moto) y un servidor falso de Pey, sin llamadas reales. Cubren:
 - firma del webhook, avisos duplicados, pagos con monto distinto, pagos extra y la carrera entre dos pagos casi simultáneos;
 - vencimiento, cancelación y fallas de Pey;
 - validaciones de ventas y compras;
@@ -227,7 +227,7 @@ Carga el catálogo y 6 semanas simuladas. Puedes correrlo otra vez sin problema:
 ### 8. Prueba real con $0.01
 
 1. Abre **AppUrl** y escribe la clave de la tienda.
-2. Toca **"Prueba CoDi ($0.01)"** y luego **Cobrar con CoDi**.
+2. Toca **«Cobro de prueba · $0.01»** y luego **Cobrar con CoDi**.
 3. Escanea el QR con la app de tu banco y paga.
 4. En menos de 2 segundos la pantalla se pone verde con "Pagado $0.01".
 

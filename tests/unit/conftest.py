@@ -34,7 +34,7 @@ CATALOGO = [
     {"id": "papas45", "nombre": "Papas sal 45 g", "precio": 19, "costo": 15.2, "existencia": 50,
      "proveedor": "Sabritas", "dias_entre_visitas": 7, "unidades_por_caja": 10, "orden": 2,
      "ultima_visita": "2026-12-02"},
-    {"id": "prueba", "nombre": "Prueba CoDi", "precio": 0.01, "costo": 0, "existencia": 1000,
+    {"id": "prueba", "nombre": "Cobro de prueba · $0.01", "precio": 0.01, "costo": 0, "existencia": 1000,
      "proveedor": "Prueba", "prueba": True, "orden": 99},
 ]
 

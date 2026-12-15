@@ -101,7 +101,34 @@ def main():
     datos = json.loads((Path(__file__).parent / "catalogo_ejemplo.json").read_text(encoding="utf-8"))
     r = rellenar(t, datos["productos"], date.fromisoformat(tienda.fecha_local()), args.reiniciar_catalogo)
     print(f"Catálogo: {r['productos']} productos escritos ({len(datos['productos'])} en el archivo).")
+    if r["renombrados"]:
+        print("Producto de prueba renombrado a «Cobro de prueba · $0.01».")
     print(f"Historial simulado: {r['escritos']} días escritos, {r['saltados']} días ya tenían datos (no se tocaron).")
+
+
+NOMBRE_VIEJO_PRUEBA = "Prueba CoDi ($0.01)"
+
+
+def renombrar_prueba(t, catalogo: list[dict], actuales: dict) -> int:
+    """En tiendas que ya existen, cambia SOLO el producto de prueba y solo si sigue con el nombre viejo.
+
+    No toca precio, existencias ni nada más; si el tendero ya le puso otro nombre, se respeta."""
+    from botocore.exceptions import ClientError
+    nuevo = next((p for p in catalogo if p.get("prueba")), None)
+    viejo = actuales.get(nuevo["id"]) if nuevo else None
+    if not viejo or viejo.get("nombre") != NOMBRE_VIEJO_PRUEBA:
+        return 0
+    try:
+        t.update_item(Key={"pk": "PROD", "sk": nuevo["id"]},
+                      UpdateExpression="SET nombre = :n, descripcion = :d",
+                      ConditionExpression="nombre = :viejo AND prueba = :si",
+                      ExpressionAttributeValues={":n": nuevo["nombre"], ":d": nuevo.get("descripcion", ""),
+                                                 ":viejo": NOMBRE_VIEJO_PRUEBA, ":si": True})
+    except ClientError as e:
+        if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
+            raise
+        return 0
+    return 1
 
 
 def rellenar(t, catalogo: list[dict], hoy: date, reiniciar_catalogo: bool = False) -> dict:
@@ -112,8 +139,10 @@ def rellenar(t, catalogo: list[dict], hoy: date, reiniciar_catalogo: bool = Fals
     """
     from botocore.exceptions import ClientError
 
-    existentes = {p["sk"] for p in tienda.productos(t)}
+    actuales = {p["sk"]: p for p in tienda.productos(t)}
+    existentes = set(actuales)
     nuevos = 0
+    renombrados = renombrar_prueba(t, catalogo, actuales)
     for p in catalogo:
         if p["id"] in existentes and not reiniciar_catalogo:
             continue
@@ -140,7 +169,7 @@ def rellenar(t, catalogo: list[dict], hoy: date, reiniciar_catalogo: bool = Fals
                 p = precios[pid]
                 t.put_item(Item={"pk": f"UD#{pid}", "sk": f, "unidades": u, "simulado": True,
                                  "ganancia": tienda.dinero((Decimal(str(p["precio"])) - Decimal(str(p["costo"]))) * u)})
-    return {"productos": nuevos, "escritos": escritos, "saltados": saltados}
+    return {"productos": nuevos, "escritos": escritos, "saltados": saltados, "renombrados": renombrados}
 
 if __name__ == "__main__":
     main()

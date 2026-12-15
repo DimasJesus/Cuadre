@@ -212,6 +212,8 @@ def vista_producto(p: dict, estado: dict | None = None) -> dict:
         "prueba": bool(p.get("prueba", False)), "categoria": categoria_de(p),
         "servicio": bool(p.get("servicio", False)),
     }
+    if p.get("descripcion"):
+        vista["descripcion"] = p["descripcion"]
     if estado is not None:
         vista.update(estado)
     return _a_json(vista)
@@ -259,6 +261,8 @@ def guardar_producto(t, datos: dict) -> None:
         item["codigo"] = str(datos["codigo"])
     if datos.get("ultima_visita"):
         item["ultima_visita"] = datos["ultima_visita"]
+    if datos.get("descripcion"):
+        item["descripcion"] = str(datos["descripcion"])[:80]
     t.put_item(Item=item)
 
 

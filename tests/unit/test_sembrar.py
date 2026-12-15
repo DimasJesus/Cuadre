@@ -32,7 +32,7 @@ def test_cada_manana_solo_agrega_el_dia_que_falta(aws):
     antes = dias(t)
     for k, dia in enumerate((16, 17, 18, 19), start=1):
         r = sembrar_datos.rellenar(t, CATALOGO, date(2026, 12, dia))
-        assert r == {"productos": 0, "escritos": 1, "saltados": 41}
+        assert r == {"productos": 0, "escritos": 1, "saltados": 41, "renombrados": 0}
         assert max(dias(t)) == f"2026-12-{dia - 1}"
     despues = dias(t)
     assert all(despues[f] == v for f, v in antes.items())          # lo ya escrito no cambia
@@ -58,3 +58,45 @@ def test_no_reescribe_productos_que_ya_existen(aws):
                   ExpressionAttributeValues={":p": 25})
     sembrar_datos.rellenar(t, CATALOGO, date(2026, 12, 15))
     assert t.get_item(Key={"pk": "PROD", "sk": "coca600"})["Item"]["precio"] == 25
+
+
+def prod(t, pid):
+    return t.get_item(Key={"pk": "PROD", "sk": pid})["Item"]
+
+
+def test_catalogo_de_ejemplo_trae_el_nombre_nuevo_de_prueba():
+    p = next(x for x in CATALOGO if x.get("prueba"))
+    assert p["nombre"] == "Cobro de prueba · $0.01"
+    assert p["descripcion"] == "Comprueba que CoDi funciona con tu banco"
+    assert "Prueba CoDi" not in (RAIZ / "README.md").read_text(encoding="utf-8")
+
+
+def test_tienda_existente_solo_renombra_el_producto_de_prueba_viejo(aws):
+    import tienda
+    t, hoy = aws["tabla"], date(2026, 12, 15)
+    viejo = dict(next(x for x in CATALOGO if x.get("prueba")), nombre="Prueba CoDi ($0.01)", existencia=7)
+    viejo.pop("descripcion")
+    tienda.guardar_producto(t, viejo)
+    coca = dict(next(x for x in CATALOGO if x["id"] == "coca600"), nombre="Coca mía", precio=23)
+    tienda.guardar_producto(t, coca)
+    r = sembrar_datos.rellenar(t, CATALOGO, hoy)
+    p = prod(t, "prueba")
+    assert r["renombrados"] == 1
+    assert p["nombre"] == "Cobro de prueba · $0.01" and p["descripcion"] == "Comprueba que CoDi funciona con tu banco"
+    assert p["existencia"] == 7                                         # nada más cambia
+    assert prod(t, "coca600")["nombre"] == "Coca mía"                   # otros productos no se tocan
+    assert sembrar_datos.rellenar(t, CATALOGO, hoy)["renombrados"] == 0  # la segunda vez no hace nada
+
+
+def test_respeta_un_nombre_que_puso_el_tendero(aws):
+    import tienda
+    t = aws["tabla"]
+    tienda.guardar_producto(t, dict(next(x for x in CATALOGO if x.get("prueba")), nombre="Mi prueba"))
+    assert sembrar_datos.rellenar(t, CATALOGO, date(2026, 12, 15))["renombrados"] == 0
+    assert prod(t, "prueba")["nombre"] == "Mi prueba"
+
+
+def test_la_tarjeta_muestra_la_descripcion():
+    src = (RAIZ / "web" / "pagina.src.html").read_text(encoding="utf-8")
+    assert 'p.descripcion || "Comprueba que CoDi funciona con tu banco"' in src
+    assert "Para probar el cobro con CoDi" not in src

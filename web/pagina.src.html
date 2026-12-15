@@ -1433,7 +1433,7 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
     lista.forEach(function (p) { r.appendChild(tarjetaProducto(p)); });
   }
   function textoExistencia(p) {
-    if (p.prueba) return { txt: "Para probar el cobro con CoDi", poco: false };
+    if (p.prueba) return { txt: p.descripcion || "Comprueba que CoDi funciona con tu banco", poco: false };
     if (p.servicio) return { txt: "Servicio", poco: false };
     var n = p.existencia;
     if (n <= 0) return { txt: "Agotado", poco: true };

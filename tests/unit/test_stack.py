@@ -89,11 +89,11 @@ def test_rutas_del_inventario(plantilla):
 def test_copia_demo_usa_sus_propios_secretos_y_nombre():
     app = cdk.App(context={"cuadre:titular_cuenta": "TITULAR DE PRUEBA SA"})
     demo = Template.from_stack(CuadreStack(app, "Demo", env=cdk.Environment(region="us-east-2"),
-                                           ssm_prefix="/cuadre-demo", comercio="Tienda de prueba Cuadre"))
+                                           ssm_prefix="/cuadre-demo", comercio="Abarrotes La Esquina"))
     demo.has_resource_properties("AWS::Lambda::Function", {
         "Handler": "api.handler",
         "Environment": {"Variables": Match.object_like({
-            "SSM_PREFIX": "/cuadre-demo", "COMERCIO_NOMBRE": "Tienda de prueba Cuadre"})},
+            "SSM_PREFIX": "/cuadre-demo", "COMERCIO_NOMBRE": "Abarrotes La Esquina", "TITULAR_CUENTA": "TITULAR DE PRUEBA SA"})},
     })
     texto = str(demo.to_json())
     assert "/cuadre-demo/pey-api-key" in texto and "parameter/cuadre/" not in texto
@@ -134,3 +134,12 @@ def test_alarmas_por_correo_si_se_pide():
     app = cdk.App(context={"cuadre:titular_cuenta": "X", "cuadre:correo_alertas": "a@b.mx"})
     t = Template.from_stack(CuadreStack(app, "ConCorreo", env=cdk.Environment(region="us-east-2")))
     t.has_resource_properties("AWS::SNS::Subscription", {"Protocol": "email", "Endpoint": "a@b.mx"})
+
+
+def test_la_copia_del_jurado_se_llama_abarrotes_la_esquina():
+    from pathlib import Path
+    texto = (Path(__file__).resolve().parents[2] / "app.py").read_text(encoding="utf-8")
+    demo = texto.split('CuadreStack(app, "CuadreDemo"')[1].split(")")[0]
+    assert 'comercio="Abarrotes La Esquina"' in demo
+    assert "titular" not in demo.lower()        # el titular sigue saliendo del contexto, igual que en la tienda
+    assert "Tienda de prueba Cuadre" not in texto

@@ -170,7 +170,8 @@ button { font: inherit; color: inherit; }
 .libreta .nota { margin-top: var(--e-3); }
 .entrada-lema { font-size: var(--t-18); color: var(--tinta-2); margin-top: calc(-1 * var(--e-3)); }
 .entrada-para { font-weight: 700; color: var(--verde); margin-bottom: calc(-1 * var(--e-3)); }
-.entrada-frase { font-family: var(--f-display); font-weight: 700; font-size: var(--t-20); margin-top: calc(-1 * var(--e-3)); }
+.entrada-frase { font-family: var(--f-display); font-weight: 700; font-size: var(--t-14); color: var(--tinta-2); margin-top: calc(-1 * var(--e-2)); }
+.entrada-legal { font-size: var(--t-14); color: var(--tinta-2); margin-top: calc(-1 * var(--e-4)); }
 .entrada-cifra { background: var(--verde-fondo); border-radius: var(--r-1); padding: var(--e-3) var(--e-4); }
 .entrada-cifra strong { color: var(--verde); }
 .landing { grid-column: 1 / -1; width: 100%; max-width: 1040px; margin: 0 auto; padding: var(--e-6) var(--e-5) var(--e-7); display: grid; gap: var(--e-7); }
@@ -194,6 +195,7 @@ button { font: inherit; color: inherit; }
 @media (min-width: 1024px) {
   .entrada { grid-template-columns: minmax(440px, 1fr) 1fr; }
   .entrada-panel { padding: var(--e-7); min-height: 100dvh; }
+  .entrada-cifra { display: none; }   /* en pantalla grande la libreta de al lado ya lo cuenta */
   .entrada-ejemplo { align-items: center; background: var(--hundido); padding: var(--e-7); }
 }
 
@@ -812,8 +814,7 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
     <p class="entrada-para">Para tienditas, puestos y misceláneas</p>
     <h1 class="entrada-titulo">Cobra con CoDi sin terminal y cuadra tu caja cada noche.</h1>
     <p class="entrada-lema">Cuadre anota cada venta, en CoDi o en efectivo, te dice cuánto ganaste de verdad y qué pedirle al repartidor. Desde el celular y sin comisión de terminal.</p>
-    <p class="entrada-frase">Tu dinero es tuyo.</p>
-    <p class="entrada-cifra" id="cifra-coca">Una Coca de $22.00: te quedan <strong>$2.75 con CoDi</strong> contra $1.73 con tarjeta (caso de un tendero; tarifa de referencia {{COMISION}} % + IVA).</p>
+    <p class="entrada-cifra" id="cifra-coca">Una Coca de $22.00 te deja <strong>$2.75 de ganancia con CoDi</strong> y $1.73 con tarjeta (caso de un tendero; tarifa de referencia {{COMISION}}&nbsp;% + IVA).</p>
     <p class="entrada-tienda">Negocio: <strong>{{COMERCIO}}</strong></p>
     <form id="form-entrada" novalidate>
       <div class="campo">
@@ -827,6 +828,8 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
       </div>
       <button class="btn btn-primario btn-lg btn-bloque" type="submit" id="entrar">Entrar</button>
     </form>
+    <p class="entrada-frase">Tu dinero es tuyo.</p>
+    <p class="entrada-legal">Cobros CoDi® de Banco de México procesados por Pey. El dinero llega directo a tu cuenta; Cuadre no lo toca.</p>
   </div>
   <aside class="entrada-ejemplo" aria-labelledby="ej-titulo">
     <div class="libreta" id="libreta"></div>
@@ -1216,9 +1219,9 @@ body.con-capa .toasts { bottom: auto; top: calc(var(--e-3) + env(safe-area-inset
     var comision = Math.round(precio * (Number(COMISION) / 100) * (1 + Number(IVA) / 100) * 100) / 100;
     l.appendChild(h("h2", { id: "ej-titulo", texto: "Una Coca de 600 ml, cobrada de dos formas" }));
     var cifra = $("cifra-coca");
-    if (cifra) { vaciar(cifra).appendChild(document.createTextNode("Una Coca de " + dinero(precio) + ": te quedan "));
-      cifra.appendChild(h("strong", { texto: dinero(precio - costo) + " con CoDi" }));
-      cifra.appendChild(document.createTextNode(" contra " + dinero(precio - costo - comision) + " con tarjeta (caso de un tendero; tarifa de referencia " + COMISION + " % + IVA).")); }
+    if (cifra) { vaciar(cifra).appendChild(document.createTextNode("Una Coca de " + dinero(precio) + " te deja "));
+      cifra.appendChild(h("strong", { texto: dinero(precio - costo) + " de ganancia con CoDi" }));
+      cifra.appendChild(document.createTextNode(" y " + dinero(precio - costo - comision) + " con tarjeta (caso de un tendero; tarifa de referencia " + COMISION + "\u00a0% + IVA).")); }
     function asiento(clase, txt, cifra) { return h("div", { clase: "asiento " + clase }, h("span", { texto: txt }), h("span", { clase: "cifra", texto: cifra })); }
     l.appendChild(asiento("", "Precio de venta", dinero(precio)));
     l.appendChild(asiento("menos", "Lo que te costó", "−" + dinero(costo)));

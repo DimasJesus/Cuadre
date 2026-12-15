@@ -213,7 +213,9 @@ process.stdout.write(JSON.stringify(f("Abarrotes La Esquina", "Coca-Cola", JSON.
     "Cuadre anota cada venta, en CoDi o en efectivo, te dice cuánto ganaste de verdad y qué pedirle al repartidor. "
     "Desde el celular y sin comisión de terminal.",
     '<p class="entrada-frase">Tu dinero es tuyo.</p>',
-    "$2.75 con CoDi</strong> contra $1.73 con tarjeta (caso de un tendero; tarifa de referencia",
+    "Una Coca de $22.00 te deja <strong>$2.75 de ganancia con CoDi</strong> y $1.73 con tarjeta "
+    "(caso de un tendero; tarifa de referencia 3.99&nbsp;% + IVA).",
+    "Cobros CoDi® de Banco de México procesados por Pey. El dinero llega directo a tu cuenta; Cuadre no lo toca.",
     '<meta name="description" content="Cobra con CoDi sin terminal',
     '<meta property="og:title" content="Cuadre: cobra con CoDi sin terminal y cuadra tu caja cada noche">',
     '<meta property="og:description" content="Para tienditas, puestos y misceláneas.',
@@ -240,3 +242,14 @@ def test_el_servidor_no_registra_lo_dictado(aws, capsys):
     r = api.handler(evento("POST", "/api/voz", {"texto": "dos cocas de seiscientos"}), None)
     assert r["statusCode"] == 200
     assert "cocas" not in capsys.readouterr().out
+
+
+def test_entrada_orden_y_coca_solo_en_celular():
+    src = (RAIZ / "web" / "pagina.src.html").read_text(encoding="utf-8")
+    panel = src.split('<div class="entrada-panel">')[1].split("</div>\n  <aside")[0]
+    entrar = panel.index('id="entrar">Entrar</button>')
+    assert entrar < panel.index("Tu dinero es tuyo.") < panel.index("Cobros CoDi® de Banco de México")
+    media = src.split("@media (min-width: 1024px) {\n  .entrada {")[1].split("\n}")[0]
+    assert ".entrada-cifra { display: none; }" in media                 # en 1024 px o más se oculta
+    assert ".entrada-cifra { background:" in src.split("@media")[0] or ".entrada-cifra { background:" in src
+    assert '" de ganancia con CoDi"' in src and '"\\u00a0% + IVA)."' in src   # el JS escribe lo mismo, sin partir antes de %

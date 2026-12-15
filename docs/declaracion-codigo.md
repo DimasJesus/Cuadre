@@ -21,6 +21,11 @@ Cuadre reutiliza piezas de **Cobrado**, otro proyecto mío que también se const
 - El stack `CuadreStack`, el script de datos simulados y las pruebas del flujo completo.
 - La integración con la API de Pey (`/codi/qr`, `/codi/pn` y webhooks), que es nueva para este proyecto: tiene su propia API key, su propio webhook y su propia lógica de aplicación de pagos.
 - La copia para jueces (`CuadreDemo`), con su propia tabla, API key y clave.
+- El recibo de cada venta para compartir con el cliente.
+- Pedidos por WhatsApp: enlace público de solo lectura con su propia Lambda (`lambda/catalogo.py` y `lambda/catalogo.html`).
+- El dictado de la venta por voz: el navegador convierte la voz en texto y `lambda/voz.py` lo interpreta solo con el catálogo.
+- La exportación del corte de caja a CSV.
+- El relleno diario de datos simulados (`scripts/sembrar_datos.py`): solo agrega los días que faltan hasta ayer, sin tocar días con ventas.
 
 ## Terceros
 

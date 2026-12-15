@@ -28,3 +28,23 @@ def test_el_numero_de_pruebas_esta_en_un_solo_lugar_y_es_el_real(request):
         pytest.skip("solo se compara cuando corre toda la suite")
     assert int(numeros[0]) == len(request.session.items), \
         f"El README dice {numeros[0]} pruebas y hay {len(request.session.items)}: actualízalo"
+
+
+def test_las_etiquetas_de_datos_simulados_son_las_de_la_app():
+    seccion = README.split("## Datos simulados")[1].split("\n## ")[0]
+    src = (RAIZ / "web" / "pagina.src.html").read_text(encoding="utf-8")
+    # El título del mes se arma en dos partes: ("Este mes" ...) + " conservaste".
+    assert '(mismoMes ? "Este mes" : "En " + MESES[f.getUTCMonth()]) + " conservaste"' in src
+    src += " Este mes conservaste"
+    etiquetas = re.findall(r"«([^»]+)»", seccion)
+    assert len(etiquetas) >= 6
+    for e in etiquetas:
+        assert e in src, f"El README cita «{e}», pero la app no lo dice así"
+
+
+def test_nombres_actuales_en_readme_y_declaracion():
+    assert "catálogo en línea" not in README and "Pagado $0.01" not in README
+    assert "Pedidos por WhatsApp" in README and "«Pago recibido»" in README
+    hecho = (RAIZ / "docs" / "declaracion-codigo.md").read_text(encoding="utf-8").split("## Qué se construyó")[1].split("## Terceros")[0]
+    for cosa in ("recibo", "Pedidos por WhatsApp", "dictado", "CSV", "relleno diario de datos simulados"):
+        assert cosa in hecho

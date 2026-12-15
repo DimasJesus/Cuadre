@@ -114,7 +114,12 @@ Lectura honesta: en esta simulación Cuadre deja **86 % menos días sin producto
 
 ## Datos simulados
 
-Para que el pedido sugerido funcione desde el primer minuto de la demo, `scripts/sembrar_datos.py` carga un catálogo de ejemplo y **6 semanas de ventas simuladas** (con más venta en fin de semana y en quincena, como supuesto, para que el pronóstico tenga patrones que encontrar). Todo lo simulado queda marcado (`simulado = true`) y la app lo muestra así: en el resumen aparece la etiqueta "Datos simulados" y en la gráfica los días simulados salen con barras rayadas. Los precios del catálogo son de ejemplo, salvo el de la Coca-Cola 600 ml, que viene del caso real. Las ventas que se hagan en la demo son reales.
+Para que el pedido sugerido funcione desde el primer minuto de la demo, `scripts/sembrar_datos.py` carga un catálogo de ejemplo y **6 semanas de ventas simuladas** (con más venta en fin de semana y en quincena, como supuesto, para que el pronóstico tenga patrones que encontrar). Todo lo simulado queda marcado (`simulado = true`) y la app lo dice con estas etiquetas:
+- **Resumen:** «(incluye días simulados)» bajo «Este mes conservaste»; en un día simulado, «Este día es simulado: viene del historial de ejemplo, no de ventas reales.»; «(simulado)» junto al promedio; y en la gráfica los días simulados salen con barras rayadas y la leyenda «Rayadas: días simulados».
+- **Surtir:** «El pedido se calcula con ventas simuladas de ejemplo mientras juntas tus propias ventas.»
+- **Corte de caja:** «Este día tiene datos simulados de ejemplo.» y, en el CSV, la columna «Datos simulados» (Sí/No).
+
+Los precios del catálogo son de ejemplo, salvo el de la Coca-Cola 600 ml, que viene del caso real. Las ventas que se hagan en la demo son reales.
 
 ## Pruebas
 
@@ -122,12 +127,12 @@ Para que el pedido sugerido funcione desde el primer minuto de la demo, `scripts
 python -m pytest -q
 ```
 
-Son **341 pruebas** con AWS simulado (moto) y un servidor falso de Pey, sin llamadas reales. Cubren:
+Son **343 pruebas** con AWS simulado (moto) y un servidor falso de Pey, sin llamadas reales. Cubren:
 - firma del webhook, avisos duplicados, pagos con monto distinto, pagos extra y la carrera entre dos pagos casi simultáneos;
 - vencimiento, cancelación y fallas de Pey;
 - validaciones de ventas y compras;
 - el corte de caja (CoDi aparte) y su exportación a CSV, el historial del día con el estado de cada venta, el recibo y el pedido por WhatsApp;
-- el catálogo en línea: enlace público de solo lectura (Lambda sin permiso de escritura, solo GET y con límite de peticiones) que nunca muestra costos ni existencias;
+- Pedidos por WhatsApp: enlace público de solo lectura (Lambda sin permiso de escritura, solo GET y con límite de peticiones) que nunca muestra costos ni existencias;
 - que la CLABE de quien paga nunca se guarda, se loguea ni se muestra;
 - las fórmulas de resurtido y del resumen (incluido el caso de la Coca: $2.75 contra $1.73);
 - la plantilla de CDK (tabla con RETAIN y respaldo, límites de cobro y parámetros).
@@ -229,7 +234,7 @@ Carga el catálogo y 6 semanas simuladas. Puedes correrlo otra vez sin problema:
 1. Abre **AppUrl** y escribe la clave de la tienda.
 2. Toca **«Cobro de prueba · $0.01»** y luego **Cobrar con CoDi**.
 3. Escanea el QR con la app de tu banco y paga.
-4. En menos de 2 segundos la pantalla se pone verde con "Pagado $0.01".
+4. En menos de 2 segundos la pantalla se pone verde con «Pago recibido».
 
 Si no cambia, revisa los logs del webhook (el nombre del grupo es la salida **WebhookLogs** de `cdk deploy`):
 
